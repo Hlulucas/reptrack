@@ -22,7 +22,7 @@ Il sert à réviser avant un entretien. Les questions qu'on peut me poser, avec 
 15. [Écrans de connexion et d'inscription (étape 10)](#15-écrans-de-connexion-et-dinscription-étape-10)
 16. [Écrans des séances (étape 11)](#16-écrans-des-séances-étape-11)
 17. [Résumé et progression par exercice (étape 12)](#17-résumé-et-progression-par-exercice-étape-12)
-18. [À venir](#18-à-venir)
+18. [README final et pistes d'amélioration (étape 13)](#18-readme-final-et-pistes-damélioration-étape-13)
 19. [Questions d'entretien](#19-questions-dentretien)
 
 ---
@@ -847,10 +847,36 @@ Le **volume** d'une séance, calculé par l'API, est le total des répétitions 
 
 Avec un compte de démonstration fictif (`alex.demo@example.com`) et 12 séances sur 4 semaines créées par un script via l'API : résumé (2 séances cette semaine, 12 au total, 96 séries), liste des exercices pratiqués, progression des tractions (meilleure série 8 rép. à +7,5 kg, graphique, appui sur une barre), du gainage (durées en minutes et secondes) et d'un exercice jamais pratiqué. `npm run typecheck` et `npx expo export --platform android` passent.
 
-## 18. À venir
+## 18. README final et pistes d'amélioration (étape 13)
 
-Ces parties seront remplies au fil des étapes :
-- README final avec captures d'écran, publication sur GitHub (étape 13)
+### Les captures d'écran
+
+Les captures de `docs/screenshots/` ont été prises dans le navigateur au format d'un téléphone (375 × 812 points), avec le compte de démonstration fictif de l'étape 12 : aucune donnée personnelle réelle n'apparaît. Elles sont affichées dans le README principal et dans `mobile/README.md` avec une balise `<img width="180">`, car la syntaxe Markdown `![]()` ne permet pas de choisir la taille et des captures de téléphone en pleine largeur prendraient tout l'écran.
+
+### Les trois README
+
+| Fichier | Pour qui | Contenu |
+|---|---|---|
+| `README.md` | un recruteur qui découvre le projet | captures, fonctionnalités, stack, architecture, lancement, points techniques |
+| `api/README.md` | un développeur qui utilise l'API | configuration, routes, exemples, format des erreurs, tests |
+| `mobile/README.md` | un développeur qui lance l'appli | écrans, lancement avec Expo Go, organisation du code, rôle de chaque dépendance |
+
+Le README principal reste court et renvoie vers les deux autres pour le détail.
+
+### Pistes d'amélioration
+
+Ce qu'on pourrait ajouter, et qu'il faut savoir citer en entretien :
+- **Tests côté mobile** : avec jest-expo et React Native Testing Library, tester d'abord les fonctions pures (`validateDraft`, `formatDuration`, `formatShortDate`), puis un écran avec une API simulée.
+- **Jetons de rafraîchissement** : un jeton d'accès court (15 minutes) et un *refresh token* révocable stocké en base (voir la partie 9).
+- **Testcontainers** pour tester l'API contre un vrai PostgreSQL au lieu de H2, qui n'en est qu'une imitation (voir la partie 6).
+- **Pagination** de `GET /api/workouts` (`Pageable` de Spring Data) quand la liste devient longue.
+- **Intégration continue** : une GitHub Action qui lance `mvnw test` et `npm run typecheck` à chaque push.
+- **Déploiement** : l'API et la base chez un hébergeur, et un vrai fichier d'installation de l'appli avec EAS Build.
+- **Mode hors ligne** : enregistrer une séance sans réseau et l'envoyer plus tard (la salle de sport n'a pas toujours de connexion).
+
+### Reste à faire
+
+- Publication sur GitHub (dépôt public `reptrack`)
 - Ajout au portfolio (étape 14)
 
 ## 19. Questions d'entretien
@@ -1058,3 +1084,9 @@ Chaque barre a une description lue par le lecteur d'écran (date et valeur), un 
 
 **Pourquoi ne pas avoir ajouté une route « exercices pratiqués » à l'API ?**
 La liste des séances, déjà chargée par l'appli, contient le nom des exercices de chaque séance : compter les séances par exercice se fait en quelques lignes côté appli. J'aurais ajouté une route si la liste devenait trop grosse, par exemple avec une requête SQL `GROUP BY` qui renvoie directement les comptes.
+
+**Qu'ajouteriez-vous en priorité à ce projet ?**
+Des tests côté mobile, d'abord sur les fonctions pures (validation d'une série, formatage des dates et des durées), qui sont faciles à tester et où une erreur passerait inaperçue. Ensuite une intégration continue qui lance tous les tests à chaque push, puis des jetons de rafraîchissement pour ne plus avoir de jeton valable 7 jours.
+
+**Pourquoi n'y a-t-il pas de tests automatiques côté mobile ?**
+J'ai concentré les tests automatiques sur l'API, là où sont les règles importantes (sécurité, accès aux séances des autres, calcul des statistiques) : 47 tests. Côté mobile, chaque écran a été vérifié à la main contre la vraie API, et le compilateur TypeScript vérifie les types à chaque modification. C'est la première amélioration que je ferais, avec jest-expo.

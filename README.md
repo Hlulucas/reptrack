@@ -2,7 +2,15 @@
 
 Application de suivi de séances de **callisthénie et de musculation** : une API REST en **Java Spring Boot** et une application mobile en **React Native (Expo)** qui l'utilise.
 
-> 🚧 Projet en cours de développement : voir [Avancement](#avancement).
+<p>
+  <img src="docs/screenshots/01-connexion.jpg" width="180" alt="Écran de connexion">
+  <img src="docs/screenshots/02-seances.jpg" width="180" alt="Liste des séances avec le résumé de la semaine">
+  <img src="docs/screenshots/03-seance.jpg" width="180" alt="Détail d'une séance">
+  <img src="docs/screenshots/04-modifier-seance.jpg" width="180" alt="Formulaire de modification d'une séance">
+  <img src="docs/screenshots/05-progression.jpg" width="180" alt="Progression sur les tractions">
+</p>
+
+*Connexion, liste des séances avec le résumé, détail d'une séance, modification, progression sur un exercice (données de démonstration).*
 
 ## Fonctionnalités
 
@@ -42,8 +50,9 @@ reptrack/
 ├── GUIDE.md             explications détaillées des choix techniques
 ├── docker-compose.yml   base PostgreSQL pour le développement
 ├── .env.example         modèle des variables d'environnement
+├── docs/screenshots/    captures d'écran de l'application
 ├── api/                 API REST Spring Boot (voir api/README.md)
-└── mobile/              application Expo (React Native)
+└── mobile/              application Expo React Native (voir mobile/README.md)
 ```
 
 ## Lancer le projet en local
@@ -90,7 +99,7 @@ cp .env.example .env              # PowerShell : Copy-Item .env.example .env
 npx expo start
 ```
 
-Scanner le QR code avec **Expo Go** : le téléphone doit être sur le même réseau Wi-Fi que le PC (au premier lancement de l'API, autoriser Java dans le pare-feu Windows pour les réseaux privés). La touche `w` ouvre aussi l'appli dans un navigateur.
+Scanner le QR code avec **Expo Go** : le téléphone doit être sur le même réseau Wi-Fi que le PC (au premier lancement de l'API, autoriser Java dans le pare-feu Windows pour les réseaux privés). La touche `w` ouvre aussi l'appli dans un navigateur. Écrans, organisation du code et dépendances : voir **[mobile/README.md](mobile/README.md)**.
 
 ## Points techniques
 
@@ -99,16 +108,16 @@ Scanner le QR code avec **Expo Go** : le téléphone doit être sur le même ré
 - **Base de données** : schéma versionné avec Flyway, contraintes SQL, chargement sans problème N+1 (`@EntityGraph`)
 - **Erreurs** : réponses JSON homogènes au format ProblemDetail (RFC 9457)
 - **Tests** : 47 tests automatiques (JUnit 5, MockMvc, Mockito)
+- **Mobile** : navigation par fichiers (expo-router) avec écrans protégés, jeton stocké chiffré (expo-secure-store) et session restaurée au démarrage, déconnexion automatique si le jeton expire, erreurs de l'API affichées sous les champs concernés
+- **Peu de dépendances** : client HTTP avec `fetch`, graphique de progression fait avec de simples vues, aucune bibliothèque d'état ou de graphiques
 
-## Avancement
+## Pistes d'amélioration
 
-- [x] Dépôt et base PostgreSQL avec Docker
-- [x] API : squelette Spring Boot, entités et migrations Flyway
-- [x] API : inscription, connexion et sécurité JWT
-- [x] API : séances, séries et statistiques
-- [x] API : tests, gestion des erreurs et documentation Swagger
-- [ ] Mobile : connexion, séances et progression
-- [ ] Captures d'écran
+- Tests automatiques côté mobile (jest-expo, React Native Testing Library)
+- Jetons de rafraîchissement pour rester connecté plus longtemps
+- Pagination de la liste des séances
+- Intégration continue (GitHub Actions) pour lancer les tests à chaque push
+- Déploiement de l'API et build de l'appli avec EAS
 
 ## Auteur
 
