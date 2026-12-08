@@ -35,7 +35,8 @@ public class SecurityConfig {
 	 * La chaîne de filtres que traverse chaque requête HTTP avant d'arriver à un contrôleur.
 	 */
 	@Bean
-	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+	public SecurityFilterChain securityFilterChain(HttpSecurity http,
+			JsonAuthenticationEntryPoint authenticationEntryPoint) throws Exception {
 		http
 				// Pas de protection CSRF : elle sert contre les cookies de session envoyés automatiquement
 				// par un navigateur. Ici le jeton est envoyé explicitement dans un en-tête.
@@ -45,10 +46,16 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						// Routes publiques : inscription et connexion, et la page d'erreur de Spring
 						.requestMatchers("/api/auth/**", "/error").permitAll()
+						// Documentation Swagger
+						.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
 						// Tout le reste exige un jeton valide
 						.anyRequest().authenticated())
 				// Lit l'en-tête "Authorization: Bearer <jeton>" et vérifie le jeton avec le JwtDecoder ci-dessous.
-				.oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
+				.oauth2ResourceServer(oauth2 -> oauth2
+						.jwt(Customizer.withDefaults())
+						.authenticationEntryPoint(authenticationEntryPoint))
+				// Réponse JSON quand le jeton manque ou est invalide
+				.exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(authenticationEntryPoint));
 		return http.build();
 	}
 

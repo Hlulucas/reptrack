@@ -9,11 +9,15 @@ import org.springframework.web.bind.annotation.RestController;
 import com.reptrack.api.dto.UserResponse;
 import com.reptrack.api.service.UserService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /**
  * Informations sur l'utilisateur connecté.
  */
 @RestController
 @RequestMapping("/api/me")
+@Tag(name = "Utilisateur")
 public class UserController {
 
 	private final UserService userService;
@@ -28,6 +32,7 @@ public class UserController {
 	 * son "subject" contient l'id de l'utilisateur.
 	 */
 	@GetMapping
+	@Operation(summary = "Utilisateur connecté")
 	public UserResponse me(@AuthenticationPrincipal Jwt jwt) {
 		return userService.getUser(Long.valueOf(jwt.getSubject()));
 	}

@@ -17,8 +17,9 @@ Il sert à réviser avant un entretien. Les questions qu'on peut me poser, avec 
 10. [Séances : CRUD et contrôle d'accès (étape 5)](#10-séances--crud-et-contrôle-daccès-étape-5)
 11. [Statistiques et progression (étape 6)](#11-statistiques-et-progression-étape-6)
 12. [Les tests (étape 7)](#12-les-tests-étape-7)
-13. [À venir](#13-à-venir)
-14. [Questions d'entretien](#14-questions-dentretien)
+13. [Swagger et gestion des erreurs (étape 8)](#13-swagger-et-gestion-des-erreurs-étape-8)
+14. [À venir](#14-à-venir)
+15. [Questions d'entretien](#15-questions-dentretien)
 
 ---
 
@@ -292,6 +293,8 @@ Les services lancent des exceptions métier (`NotFoundException`, `ConflictExcep
 { "status": 409, "title": "Conflict", "detail": "Un compte existe déjà avec cet email", "instance": "/api/auth/register" }
 ```
 
+La gestion complète des erreurs, y compris le 401, est expliquée à l'étape 8.
+
 ## 9. Sécurité : inscription, connexion et JWT (étape 4)
 
 ### Le principe
@@ -470,11 +473,12 @@ Le **JPQL** ressemble au SQL, mais il porte sur les **entités et leurs attribut
 | **Tranche** (*slice*) | `RepositoryTest` (`@DataJpaTest`) | Seulement JPA et la base H2 | Rapide |
 | **Intégration** | `AuthControllerTest`, `WorkoutControllerTest`... (`@SpringBootTest`) | Toute l'application : sécurité, contrôleurs, services, base | Plus lent |
 
-### Ce qui est testé (38 tests)
+### Ce qui est testé (45 tests)
 
 | Classe | Tests | Contenu |
 |---|---|---|
 | `AuthControllerTest` | 11 | Inscription (normalisation de l'email, email déjà pris, données invalides), connexion (bons identifiants, mauvais mot de passe, email inconnu), jetons (absent, contenu modifié, expiré, autre émetteur) |
+| `ErrorHandlingTest` (étape 8) | 7 | 401 en JSON (jeton absent ou invalide), JSON illisible, id non numérique, route inconnue, méthode non autorisée, documentation publique |
 | `WorkoutControllerTest` | 10 | Catalogue, création, liste triée, modification, suppression, validation (champs, séries, répétitions ou durée, exercice inconnu) |
 | `WorkoutAccessTest` | 5 | **Bob ne peut ni voir, ni lire, ni modifier, ni supprimer la séance d'Alice**, et elle ne compte pas dans ses statistiques |
 | `StatsControllerTest` | 4 | Résumé (vide, puis avec séances de cette semaine et d'avant), progression, exercice inconnu |
@@ -524,12 +528,63 @@ cd api
 
 Les rapports détaillés sont dans `api/target/surefire-reports/`.
 
-## 13. À venir
+## 13. Swagger et gestion des erreurs (étape 8)
+
+### OpenAPI et Swagger UI
+
+- **OpenAPI** est un format standard (JSON ou YAML) qui décrit une API REST : ses routes, les paramètres, les corps de requête et de réponse, la sécurité.
+- **springdoc-openapi** génère cette description **au démarrage**, en lisant les contrôleurs, les DTO et leurs annotations de validation. La documentation ne peut donc pas être en retard sur le code.
+- **Swagger UI** est une page web, générée à partir de cette description, qui permet de lire **et d'essayer** chaque route.
+
+| Adresse | Contenu |
+|---|---|
+| http://localhost:8080/swagger-ui.html | Swagger UI |
+| http://localhost:8080/v3/api-docs | La description OpenAPI en JSON |
+
+Pour tester une route protégée : appeler `POST /api/auth/login`, copier le `token`, cliquer sur **Authorize** et le coller. Swagger UI ajoute alors l'en-tête `Authorization: Bearer ...` à chaque requête.
+
+Ce qu'on a ajouté dans le code :
+
+- `OpenApiConfig` : titre, version, et le schéma de sécurité `bearerAuth` (JWT), exigé par défaut sur toutes les routes ;
+- `@Tag` sur chaque contrôleur (les groupes dans Swagger UI) et `@Operation(summary = ...)` sur chaque route ;
+- `@SecurityRequirements` vide sur `AuthController` : l'inscription et la connexion n'ont pas de cadenas ;
+- dans `SecurityConfig`, les adresses de la documentation sont publiques.
+
+En production, on désactive en général la documentation publique : `springdoc.api-docs.enabled=false`.
+
+### Où chaque erreur est traitée
+
+```
+Requête ──► Filtres de sécurité ──► DispatcherServlet ──► Contrôleur ──► Service
+                  │                                            │             │
+                  ▼                                            ▼             ▼
+   JsonAuthenticationEntryPoint (401)               GlobalExceptionHandler (400, 404, 405, 409, 500...)
+```
+
+| Erreur | Où | Code |
+|---|---|---|
+| Jeton absent, invalide ou expiré | `JsonAuthenticationEntryPoint` | 401 |
+| Erreur métier (`ApiException` et ses sous-classes) | `GlobalExceptionHandler` | 400, 401, 404, 409 |
+| Champs invalides (`@Valid`) | `GlobalExceptionHandler`, avec le détail par champ dans `errors` | 400 |
+| JSON illisible, date mal formée | `GlobalExceptionHandler` | 400 |
+| Id non numérique (`/api/workouts/abc`) | `GlobalExceptionHandler` | 400 |
+| Route inconnue | `GlobalExceptionHandler` | 404 |
+| Méthode non autorisée, type de contenu refusé... | Classe parente `ResponseEntityExceptionHandler` | 405, 415... |
+| Contrainte de la base (deux inscriptions simultanées) | `GlobalExceptionHandler` | 409 |
+| Toute autre exception (un bug) | `GlobalExceptionHandler` : message générique, et détail dans les journaux | 500 |
+
+**Pourquoi le 401 est-il traité à part ?** Les filtres de sécurité s'exécutent **avant** le `DispatcherServlet` de Spring MVC. Une requête sans jeton valide est arrêtée avant d'atteindre un contrôleur, donc `@RestControllerAdvice` ne la voit jamais. `JsonAuthenticationEntryPoint` est appelé par Spring Security à ce moment-là. Il garde le comportement standard (code 401 et en-tête `WWW-Authenticate: Bearer`) et ajoute un corps JSON au même format que les autres erreurs.
+
+**Pourquoi hériter de `ResponseEntityExceptionHandler` ?** Cette classe de Spring traite déjà toutes les erreurs standard de Spring MVC au format ProblemDetail. On ne réécrit que ce qu'on veut personnaliser : la validation (pour lister les champs) et quelques messages en français.
+
+**Pourquoi un message générique pour les erreurs 500 ?** La trace d'une exception révélerait des détails internes (classes, requêtes SQL, versions) utiles à un attaquant. Le client reçoit « Une erreur inattendue s'est produite », et le détail complet part dans les journaux du serveur.
+
+## 14. À venir
 
 Ces parties seront remplies au fil des étapes :
 - Appli Expo : navigation, appels à l'API, stockage du jeton (étapes 9 à 12)
 
-## 14. Questions d'entretien
+## 15. Questions d'entretien
 
 **Pourquoi faire tourner PostgreSQL dans Docker plutôt que l'installer sur Windows ?**
 Pour trois raisons. D'abord, c'est **reproductible** : la version est écrite dans `docker-compose.yml`, et n'importe qui lance la même base avec une seule commande. Ensuite, c'est **isolé** : rien n'est installé dans Windows, et on peut tout supprimer d'un coup. Enfin, c'est **proche de la production**, où les applications tournent souvent dans des conteneurs.
@@ -641,3 +696,15 @@ Avec des tests d'intégration MockMvc qui passent par les vrais filtres de Sprin
 
 **Comment savez-vous que vos tests sont utiles ?**
 J'ai cassé volontairement le contrôle d'accès, et les tests correspondants ont échoué. C'est le principe du test de mutation, que des outils comme PIT automatisent en modifiant le code de nombreuses façons.
+
+**Qu'est-ce que Swagger / OpenAPI ?**
+OpenAPI est un format standard qui décrit une API REST. Dans mon projet, springdoc le génère automatiquement à partir du code. Swagger UI est l'interface web qui affiche cette description et permet d'essayer les routes, y compris avec un jeton JWT grâce au bouton Authorize.
+
+**Comment gérez-vous les erreurs dans votre API ?**
+De façon centralisée : les services lancent des exceptions métier, et un `@RestControllerAdvice` les transforme en réponses JSON au format ProblemDetail (RFC 9457), avec le bon code HTTP. Pour les erreurs de validation, je renvoie le message de chaque champ. Les 401 sont gérés par un `AuthenticationEntryPoint`, parce qu'ils se produisent dans les filtres de sécurité, avant les contrôleurs.
+
+**Pourquoi le 401 n'est-il pas géré par le `@RestControllerAdvice` ?**
+Parce que les filtres de Spring Security s'exécutent avant Spring MVC. Une requête sans jeton valide n'atteint jamais de contrôleur, donc l'advice ne voit pas l'erreur. On la traite avec l'`AuthenticationEntryPoint` de Spring Security.
+
+**Pourquoi ne pas renvoyer le message de l'exception en cas d'erreur 500 ?**
+Il pourrait révéler des détails internes : noms de classes, requêtes SQL, versions des bibliothèques. Le client reçoit un message générique, et le détail est écrit dans les journaux du serveur pour le développeur.

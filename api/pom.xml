@@ -19,6 +19,8 @@
 
 	<properties>
 		<java.version>21</java.version>
+		<!-- springdoc ne fait pas partie de Spring Boot : sa version est fixée ici (3.1.x = Spring Boot 4.1) -->
+		<springdoc.version>3.1.1</springdoc.version>
 	</properties>
 
 	<dependencies>
@@ -55,6 +57,12 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+		</dependency>
+		<!-- Documentation OpenAPI générée depuis le code, et interface Swagger UI -->
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>${springdoc.version}</version>
 		</dependency>
 		<!-- Pilote JDBC PostgreSQL -->
 		<dependency>

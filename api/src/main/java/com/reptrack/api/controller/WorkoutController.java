@@ -22,6 +22,8 @@ import com.reptrack.api.dto.WorkoutResponse;
 import com.reptrack.api.dto.WorkoutSummaryResponse;
 import com.reptrack.api.service.WorkoutService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 /**
@@ -30,6 +32,7 @@ import jakarta.validation.Valid;
  */
 @RestController
 @RequestMapping("/api/workouts")
+@Tag(name = "Séances", description = "Séances de l'utilisateur connecté (la séance d'un autre utilisateur renvoie 404)")
 public class WorkoutController {
 
 	private final WorkoutService workoutService;
@@ -40,18 +43,22 @@ public class WorkoutController {
 
 	/** GET /api/workouts : mes séances, les plus récentes d'abord. */
 	@GetMapping
+	@Operation(summary = "Mes séances", description = "Les plus récentes d'abord, avec le nombre de séries et les exercices.")
 	public List<WorkoutSummaryResponse> getWorkouts(@AuthenticationPrincipal Jwt jwt) {
 		return workoutService.getWorkouts(userId(jwt));
 	}
 
 	/** GET /api/workouts/{id} : le détail d'une de mes séances. */
 	@GetMapping("/{id}")
+	@Operation(summary = "Détail d'une séance")
 	public WorkoutResponse getWorkout(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
 		return workoutService.getWorkout(userId(jwt), id);
 	}
 
 	/** POST /api/workouts : crée une séance. Réponse 201 avec l'adresse de la nouvelle séance (en-tête Location). */
 	@PostMapping
+	@Operation(summary = "Créer une séance",
+			description = "Chaque série indique exerciseId, et reps (exercice REPS) ou durationSeconds (exercice DURATION). weightKg est facultatif.")
 	public ResponseEntity<WorkoutResponse> createWorkout(@AuthenticationPrincipal Jwt jwt,
 			@Valid @RequestBody WorkoutRequest request) {
 		WorkoutResponse created = workoutService.createWorkout(userId(jwt), request);
@@ -60,6 +67,7 @@ public class WorkoutController {
 
 	/** PUT /api/workouts/{id} : remplace la date, les notes et toutes les séries. */
 	@PutMapping("/{id}")
+	@Operation(summary = "Modifier une séance", description = "Remplace la date, les notes et toutes les séries.")
 	public WorkoutResponse updateWorkout(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
 			@Valid @RequestBody WorkoutRequest request) {
 		return workoutService.updateWorkout(userId(jwt), id, request);
@@ -68,6 +76,7 @@ public class WorkoutController {
 	/** DELETE /api/workouts/{id} : supprime la séance et ses séries. Réponse 204, sans contenu. */
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@Operation(summary = "Supprimer une séance")
 	public void deleteWorkout(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
 		workoutService.deleteWorkout(userId(jwt), id);
 	}

@@ -42,7 +42,7 @@ reptrack/
 ├── GUIDE.md             explications détaillées des choix techniques
 ├── docker-compose.yml   base PostgreSQL pour le développement
 ├── .env.example         modèle des variables d'environnement
-├── api/                 API REST Spring Boot (à venir)
+├── api/                 API REST Spring Boot (voir api/README.md)
 └── mobile/              application Expo (à venir)
 ```
 
@@ -56,7 +56,7 @@ reptrack/
 
 ### 1. Base de données
 
-Copier le modèle de configuration, puis choisir un mot de passe dans `.env` :
+Copier le modèle de configuration, puis choisir un mot de passe et une clé JWT dans `.env` :
 
 ```bash
 cp .env.example .env              # PowerShell : Copy-Item .env.example .env
@@ -70,17 +70,34 @@ docker compose up -d --wait
 
 La base est alors disponible sur `localhost:5432`. Pour l'arrêter : `docker compose down` (les données sont conservées).
 
-### 2. API et application mobile
+### 2. API
 
-Les instructions seront ajoutées au fil du développement.
+```bash
+cd api
+./mvnw spring-boot:run            # Windows : .\mvnw.cmd spring-boot:run
+```
+
+L'API répond sur http://localhost:8080, et sa documentation interactive (Swagger UI) sur http://localhost:8080/swagger-ui.html. Routes, exemples, format des erreurs et tests : voir **[api/README.md](api/README.md)**.
+
+### 3. Application mobile
+
+Les instructions seront ajoutées avec l'application.
+
+## Points techniques
+
+- **Sécurité** : jetons JWT signés (HS256) vérifiés par Spring Security, mots de passe hachés avec BCrypt, aucun secret dans le dépôt
+- **Contrôle d'accès** : chaque utilisateur n'accède qu'à ses séances, ce que vérifient des tests dédiés
+- **Base de données** : schéma versionné avec Flyway, contraintes SQL, chargement sans problème N+1 (`@EntityGraph`)
+- **Erreurs** : réponses JSON homogènes au format ProblemDetail (RFC 9457)
+- **Tests** : 45 tests automatiques (JUnit 5, MockMvc, Mockito)
 
 ## Avancement
 
 - [x] Dépôt et base PostgreSQL avec Docker
-- [ ] API : squelette Spring Boot, entités et migrations Flyway
-- [ ] API : inscription, connexion et sécurité JWT
-- [ ] API : séances, séries et statistiques
-- [ ] API : tests, gestion des erreurs et documentation Swagger
+- [x] API : squelette Spring Boot, entités et migrations Flyway
+- [x] API : inscription, connexion et sécurité JWT
+- [x] API : séances, séries et statistiques
+- [x] API : tests, gestion des erreurs et documentation Swagger
 - [ ] Mobile : connexion, séances et progression
 - [ ] Captures d'écran
 
