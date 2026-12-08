@@ -12,8 +12,10 @@ Il sert à réviser avant un entretien. Les questions qu'on peut me poser, avec 
 5. [Git](#5-git)
 6. [Spring Boot : le squelette de l'API (étape 2)](#6-spring-boot--le-squelette-de-lapi-étape-2)
 7. [La base de données : Flyway et entités JPA (étape 3)](#7-la-base-de-données--flyway-et-entités-jpa-étape-3)
-8. [À venir](#8-à-venir)
-9. [Questions d'entretien](#9-questions-dentretien)
+8. [Architecture en couches et cycle d'une requête (étape 4)](#8-architecture-en-couches-et-cycle-dune-requête-étape-4)
+9. [Sécurité : inscription, connexion et JWT (étape 4)](#9-sécurité--inscription-connexion-et-jwt-étape-4)
+10. [À venir](#10-à-venir)
+11. [Questions d'entretien](#11-questions-dentretien)
 
 ---
 
@@ -234,16 +236,119 @@ Un repository est une **interface** qui hérite de `JpaRepository<Entité, TypeD
 
 `@DataJpaTest` ne démarre que la couche base de données (ni web ni sécurité), ce qui va plus vite. Chaque test tourne dans une transaction **annulée à la fin**, donc les tests ne se gênent pas entre eux. Ce test vérifie que le catalogue est bien chargé, et qu'une séance s'enregistre avec ses séries dans l'ordre.
 
-## 8. À venir
+## 8. Architecture en couches et cycle d'une requête (étape 4)
+
+### Les packages de l'API
+
+```
+com.reptrack.api
+├── controller   reçoit les requêtes HTTP, valide, appelle un service
+├── dto          objets échangés en JSON (records Java)
+├── service      logique métier et transactions
+├── repository   accès à la base (interfaces Spring Data)
+├── entity       classes JPA qui correspondent aux tables
+├── exception    erreurs métier et leur transformation en JSON
+└── config       configuration (sécurité, JWT)
+```
+
+Chaque couche n'appelle que celle du dessous : **controller → service → repository**. Un contrôleur ne touche jamais la base, et un repository ne contient aucune règle métier.
+
+| Couche | Ce qu'elle fait | Ce qu'elle ne fait pas |
+|---|---|---|
+| **Controller** | Associe une URL à une méthode, valide l'entrée (`@Valid`), choisit le code HTTP | Pas de logique métier ni d'accès à la base |
+| **Service** | Règles métier (email déjà pris ? mot de passe correct ?), transactions (`@Transactional`), conversion entité → DTO | Ne connaît ni HTTP ni JSON |
+| **Repository** | Lit et écrit en base | Aucune règle métier |
+
+### Pourquoi des DTO et pas les entités ?
+
+Un **DTO** (Data Transfer Object) est un objet fait pour être échangé. Ici ce sont des `record` Java : immuables, avec constructeur, accesseurs, `equals` et `toString` générés.
+
+- **Sécurité** : renvoyer l'entité `User` exposerait `passwordHash`. `UserResponse` ne contient que `id`, `email` et `displayName`.
+- **Protection en entrée** : si le contrôleur recevait une entité, un client pourrait envoyer des champs qu'il ne devrait pas pouvoir fixer, comme `id` ou `createdAt`. C'est l'attaque *mass assignment*.
+- **Indépendance** : on peut changer les tables sans casser l'API utilisée par l'appli mobile, et inversement.
+- **Pas de surprise JPA** : convertir une entité en JSON peut déclencher des chargements `LAZY` en cascade, voire une boucle infinie (séance → séries → séance...).
+
+### Le cycle d'une requête : `POST /api/auth/login`
+
+1. **Tomcat** reçoit la requête HTTP.
+2. Elle traverse la **chaîne de filtres de Spring Security**. La route `/api/auth/**` est publique, elle passe.
+3. Le **DispatcherServlet** de Spring MVC trouve la méthode qui correspond : `AuthController.login`.
+4. **Jackson** convertit le JSON reçu en objet `LoginRequest`. Le constructeur compact du record retire les espaces autour de l'email.
+5. **`@Valid`** lance la validation. Si un champ est invalide, une `MethodArgumentNotValidException` est levée, et `GlobalExceptionHandler` renvoie un **400** avec le détail des champs.
+6. **`AuthService.login`** ouvre une transaction en lecture, cherche l'utilisateur (`UserRepository.findByEmail` → requête SQL) et compare le mot de passe avec BCrypt.
+7. **`TokenService`** crée le jeton JWT.
+8. Le contrôleur renvoie un `AuthResponse`, que Jackson convertit en JSON : réponse **200**.
+
+Pour une route protégée comme `GET /api/me`, l'étape 2 est différente : le filtre `BearerTokenAuthenticationFilter` lit l'en-tête `Authorization: Bearer <jeton>` et le fait vérifier par le `JwtDecoder` (signature, expiration, émetteur). Si le jeton est valide, l'utilisateur est authentifié pour cette requête, et le contrôleur reçoit le jeton décodé grâce à `@AuthenticationPrincipal Jwt jwt`. Sinon, la requête s'arrête là avec un **401**, sans jamais atteindre le contrôleur.
+
+### Les erreurs
+
+Les services lancent des exceptions métier (`NotFoundException`, `ConflictException`...), qui héritent toutes d'`ApiException` et portent leur code HTTP. `GlobalExceptionHandler` (`@RestControllerAdvice`) les intercepte et renvoie un JSON au format **ProblemDetail** (norme RFC 9457) :
+
+```json
+{ "status": 409, "title": "Conflict", "detail": "Un compte existe déjà avec cet email", "instance": "/api/auth/register" }
+```
+
+## 9. Sécurité : inscription, connexion et JWT (étape 4)
+
+### Le principe
+
+1. À l'inscription ou à la connexion, l'API vérifie l'identité, puis renvoie un **jeton JWT** signé.
+2. L'appli garde ce jeton et l'envoie dans chaque requête : `Authorization: Bearer <jeton>`.
+3. L'API vérifie la **signature** du jeton à chaque requête. Si elle est valide, elle sait qui est l'utilisateur **sans rien stocker** et sans interroger la base : c'est une API **stateless** (sans état).
+
+### Le JWT (JSON Web Token)
+
+Un JWT est composé de trois parties encodées en Base64URL et séparées par des points : `en-tête.contenu.signature`.
+
+| Partie | Exemple décodé | Rôle |
+|---|---|---|
+| En-tête | `{"alg":"HS256"}` | Algorithme de signature |
+| Contenu (*claims*) | `{"iss":"reptrack-api","sub":"2","iat":...,"exp":...,"email":"..."}` | Émetteur, utilisateur (`sub` = son id), date de création, date d'expiration |
+| Signature | `gRgD9NG-...` | HMAC-SHA256 de l'en-tête et du contenu, calculé avec la clé secrète `JWT_SECRET` |
+
+- Le contenu est **encodé, pas chiffré** : n'importe qui peut le lire. On n'y met donc jamais rien de secret.
+- Personne ne peut le **modifier** sans la clé, car la signature ne correspondrait plus. Un jeton dont on change un seul caractère est refusé (401).
+- **HS256** utilise une clé symétrique : la même clé signe et vérifie. C'est adapté quand la même application crée et vérifie les jetons. Elle doit faire au moins 32 octets, et l'API refuse de démarrer sinon.
+- Le jeton expire au bout de **7 jours** (`reptrack.jwt.expiration`).
+
+On utilise les briques officielles de Spring Security (`spring-boot-starter-security-oauth2-resource-server`) : `NimbusJwtEncoder` crée les jetons, et `NimbusJwtDecoder` les vérifie. Pas de bibliothèque JWT maison.
+
+**Limite** : un jeton reste valable jusqu'à son expiration, même si l'utilisateur se déconnecte, car le serveur ne garde rien. L'amélioration classique : un jeton d'accès court (15 min) et un *refresh token* stocké en base, révocable.
+
+### Les mots de passe : BCrypt
+
+- On ne stocke **jamais** le mot de passe, seulement son **hachage** : une empreinte à sens unique, impossible à inverser.
+- BCrypt ajoute un **sel** aléatoire différent pour chaque mot de passe : deux utilisateurs avec le même mot de passe ont des hachages différents, ce qui rend inutiles les tables précalculées.
+- BCrypt est **volontairement lent**. `$2a$10$` signifie un coût de 10, soit 2¹⁰ tours de calcul. Un attaquant qui volerait la base mettrait beaucoup plus de temps à tester des millions de mots de passe.
+- À la connexion, `passwordEncoder.matches(motDePasse, hachage)` refait le calcul avec le même sel et compare.
+
+### Les choix de sécurité
+
+- **Même message** (« Email ou mot de passe incorrect ») si l'email n'existe pas ou si le mot de passe est faux : on ne révèle pas quels emails ont un compte.
+- Les **emails sont normalisés** (espaces retirés, minuscules) : `Alice@Mail.com` et `alice@mail.com` désignent le même compte.
+- **CSRF désactivé** : cette attaque exploite les cookies, qu'un navigateur envoie automatiquement. Notre jeton est ajouté explicitement dans un en-tête par l'appli, donc un site malveillant ne peut pas le faire envoyer à notre insu.
+- **Pas de session** (`STATELESS`) : aucun cookie de session n'est créé.
+- **Mot de passe entre 8 et 64 caractères** : BCrypt ignore tout ce qui dépasse 72 octets.
+
+### Les codes HTTP utilisés
+
+| Code | Signification | Exemple |
+|---|---|---|
+| 200 OK | Succès | Connexion réussie |
+| 201 Created | Ressource créée | Inscription |
+| 400 Bad Request | Données invalides | Email mal formé |
+| 401 Unauthorized | Pas authentifié : jeton absent, invalide ou expiré, ou mauvais identifiants | `GET /api/me` sans jeton |
+| 409 Conflict | Conflit avec l'existant | Email déjà utilisé |
+
+## 10. À venir
 
 Ces parties seront remplies au fil des étapes :
 
-- Architecture en couches `controller` → `service` → `repository` et cycle d'une requête (étapes 4 et 5)
-- Fonctionnement du JWT et de Spring Security (étape 4)
 - Tests avec JUnit et MockMvc (étape 7)
 - Appli Expo : navigation, appels à l'API, stockage du jeton (étapes 9 à 12)
 
-## 9. Questions d'entretien
+## 11. Questions d'entretien
 
 **Pourquoi faire tourner PostgreSQL dans Docker plutôt que l'installer sur Windows ?**
 Pour trois raisons. D'abord, c'est **reproductible** : la version est écrite dans `docker-compose.yml`, et n'importe qui lance la même base avec une seule commande. Ensuite, c'est **isolé** : rien n'est installé dans Windows, et on peut tout supprimer d'un coup. Enfin, c'est **proche de la production**, où les applications tournent souvent dans des conteneurs.
@@ -295,3 +400,27 @@ On charge une liste de N séances (1 requête), puis pour chacune on accède à 
 
 **Pourquoi `BigDecimal` pour le lest ?**
 Les `double` sont stockés en binaire et ne représentent pas exactement les nombres décimaux : `0.1 + 0.2` donne `0.30000000000000004`. `BigDecimal` est exact, et correspond au type `numeric` de PostgreSQL.
+
+**Comment fonctionne l'authentification de votre API ?**
+À la connexion, je vérifie l'email et le mot de passe (BCrypt), puis je renvoie un JWT signé en HS256 qui contient l'id de l'utilisateur et une date d'expiration. L'appli l'envoie ensuite dans l'en-tête `Authorization: Bearer`. Spring Security vérifie la signature et l'expiration à chaque requête, et rejette avec un 401 avant d'atteindre le contrôleur si le jeton n'est pas valide.
+
+**Un JWT est-il chiffré ?**
+Non, il est seulement signé. Son contenu est lisible par n'importe qui (Base64URL). La signature garantit qu'il n'a pas été modifié. On n'y met donc aucune donnée sensible.
+
+**Quels sont les avantages et les inconvénients d'une API stateless ?**
+Avantage : le serveur ne garde aucune session, donc on peut lancer plusieurs instances de l'API sans partager d'état, et la vérification ne demande pas d'accès à la base. Inconvénient : on ne peut pas révoquer un jeton avant son expiration. On compense avec des jetons courts et des refresh tokens.
+
+**Pourquoi BCrypt et pas SHA-256 ?**
+SHA-256 est conçu pour être rapide : un attaquant peut tester des milliards de mots de passe par seconde. BCrypt est volontairement lent, avec un coût réglable, et intègre un sel. C'est un algorithme fait pour les mots de passe.
+
+**Quelle différence entre 401 et 403 ?**
+401 : on ne sait pas qui vous êtes (pas de jeton ou jeton invalide). 403 : on sait qui vous êtes, mais vous n'avez pas le droit d'effectuer cette action.
+
+**Pourquoi utiliser des DTO au lieu de renvoyer directement les entités ?**
+Pour ne pas exposer de données sensibles (le hachage du mot de passe), pour empêcher un client de modifier des champs protégés, pour que l'API ne dépende pas de la structure des tables, et pour éviter les problèmes de chargement `LAZY` lors de la conversion en JSON.
+
+**Pourquoi avoir désactivé la protection CSRF ?**
+L'attaque CSRF exploite le fait qu'un navigateur envoie automatiquement les cookies de session. Mon API n'utilise pas de cookie : le jeton est ajouté explicitement dans un en-tête par l'appli, donc un autre site ne peut pas le faire envoyer.
+
+**Pourquoi la validation est-elle dans le DTO et pas dans le service ?**
+Les annotations (`@NotBlank`, `@Email`, `@Size`) vérifient le **format** des données, dès l'entrée, et renvoient tous les champs en erreur d'un coup. Le service vérifie les **règles métier**, qui demandent souvent la base, comme « l'email est-il déjà utilisé ? ».
