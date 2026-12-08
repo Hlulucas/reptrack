@@ -15,8 +15,9 @@ Il sert à réviser avant un entretien. Les questions qu'on peut me poser, avec 
 8. [Architecture en couches et cycle d'une requête (étape 4)](#8-architecture-en-couches-et-cycle-dune-requête-étape-4)
 9. [Sécurité : inscription, connexion et JWT (étape 4)](#9-sécurité--inscription-connexion-et-jwt-étape-4)
 10. [Séances : CRUD et contrôle d'accès (étape 5)](#10-séances--crud-et-contrôle-daccès-étape-5)
-11. [À venir](#11-à-venir)
-12. [Questions d'entretien](#12-questions-dentretien)
+11. [Statistiques et progression (étape 6)](#11-statistiques-et-progression-étape-6)
+12. [À venir](#12-à-venir)
+13. [Questions d'entretien](#13-questions-dentretien)
 
 ---
 
@@ -406,14 +407,66 @@ De même, `buildSets` charge tous les exercices cités en une requête (`findAll
 
 `PUT` envoie la séance complète. L'ancienne liste de séries est vidée et remplacée : grâce à `orphanRemoval = true`, les séries retirées sont supprimées de la base. C'est plus simple que de comparer les séries une à une, et c'est ce que fera l'écran de modification de l'appli.
 
-## 11. À venir
+## 11. Statistiques et progression (étape 6)
+
+### `GET /api/stats/summary` : le résumé
+
+```json
+{ "totalWorkouts": 3, "workoutsThisWeek": 2, "totalSets": 8, "lastWorkoutDate": "2026-12-08" }
+```
+
+- `workoutsThisWeek` compte les séances du **lundi au dimanche** de la semaine en cours.
+- Ces chiffres sont calculés **par la base**, avec des `count` et un `max` : elle ne renvoie qu'un nombre, pas toutes les lignes.
+
+### `GET /api/stats/exercises/{id}` : la progression sur un exercice
+
+```json
+{
+  "exercise": { "id": 9, "name": "Tractions", "muscleGroup": "Dos", "type": "REPS" },
+  "sessionCount": 3,
+  "bestSet": { "date": "2026-12-07", "reps": 5, "weightKg": 10.00, "durationSeconds": null },
+  "sessions": [
+    { "workoutId": 2, "date": "2026-11-17", "setCount": 2, "volume": 15, "maxWeightKg": null },
+    { "workoutId": 3, "date": "2026-12-07", "setCount": 2, "volume": 15, "maxWeightKg": 10.00 },
+    { "workoutId": 4, "date": "2026-12-08", "setCount": 1, "volume": 12, "maxWeightKg": null }
+  ]
+}
+```
+
+Les définitions choisies :
+
+| Donnée | Définition |
+|---|---|
+| **Volume d'une séance** | Total des répétitions (exercice en répétitions) ou des secondes (exercice en durée) sur la séance |
+| **Meilleure série**, exercice en durée | La plus longue |
+| **Meilleure série**, exercice en répétitions | La plus **lourde** (poids du corps = 0 kg de lest), puis à lest égal celle qui a le **plus de répétitions** |
+| **Égalité** | On garde la plus **ancienne** : c'est la date où le record a été atteint |
+
+### Où faire les calculs : SQL ou Java ?
+
+- **Le résumé** est calculé en SQL (`count`, `max`) : c'est simple, et la base est faite pour ça.
+- **La progression** charge les séries de l'exercice avec **une seule requête**, puis les regroupe par séance **en Java**. Une règle comme « la plus lourde, puis le plus de répétitions » est bien plus lisible et testable en Java qu'en SQL, et un utilisateur n'a que quelques centaines de séries par exercice. Avec des millions de lignes, on ferait les agrégats en SQL (`group by`).
+
+### Les requêtes utilisées
+
+| Méthode | Type de requête |
+|---|---|
+| `countByUserId`, `countByUserIdAndDateBetween` | **Requête dérivée** : Spring Data la déduit du nom de la méthode |
+| `findLastWorkoutDate` | **JPQL** avec `@Query` : `select max(w.date) from Workout w where w.user.id = :userId` |
+| `findForProgress` | **JPQL** avec `join fetch` : charge chaque série **avec** sa séance (pour la date), en une requête |
+
+Le **JPQL** ressemble au SQL, mais il porte sur les **entités et leurs attributs** (`Workout`, `w.user.id`), pas sur les tables et les colonnes. Hibernate le traduit en SQL pour la base utilisée : PostgreSQL en vrai, H2 en test.
+
+**Limite** : « cette semaine » est calculée avec la date du **serveur** (`LocalDate.now()`). Si l'API tournait sur un serveur dans un autre fuseau horaire, il faudrait que l'appli envoie son fuseau ou sa date du jour.
+
+## 12. À venir
 
 Ces parties seront remplies au fil des étapes :
 
 - Tests avec JUnit et MockMvc (étape 7)
 - Appli Expo : navigation, appels à l'API, stockage du jeton (étapes 9 à 12)
 
-## 12. Questions d'entretien
+## 13. Questions d'entretien
 
 **Pourquoi faire tourner PostgreSQL dans Docker plutôt que l'installer sur Windows ?**
 Pour trois raisons. D'abord, c'est **reproductible** : la version est écrite dans `docker-compose.yml`, et n'importe qui lance la même base avec une seule commande. Ensuite, c'est **isolé** : rien n'est installé dans Windows, et on peut tout supprimer d'un coup. Enfin, c'est **proche de la production**, où les applications tournent souvent dans des conteneurs.
@@ -504,3 +557,12 @@ PUT remplace la ressource entière : on envoie tous les champs. PATCH ne modifie
 
 **Qu'est-ce qu'une méthode idempotente ?**
 Une méthode qu'on peut répéter sans changer le résultat après le premier appel. GET, PUT et DELETE sont idempotents : envoyer deux fois le même PUT donne le même état. POST ne l'est pas : deux POST créent deux séances.
+
+**Quelle différence entre JPQL et SQL ?**
+SQL travaille sur les tables et les colonnes. JPQL travaille sur les entités Java et leurs attributs (`select w from Workout w where w.user.id = :id`). Hibernate traduit le JPQL dans le SQL de la base utilisée, ce qui permet le même code avec PostgreSQL et H2.
+
+**Pourquoi calculer la progression en Java plutôt qu'en SQL ?**
+La règle de la meilleure série (la plus lourde, puis le plus de répétitions, puis la plus ancienne) est bien plus lisible en Java. Les données sont chargées en une seule requête et restent petites, quelques centaines de séries par exercice. Pour de gros volumes, je ferais les agrégats en SQL.
+
+**Quelle différence entre `join fetch` et `@EntityGraph` ?**
+Les deux chargent des entités liées dans la même requête, pour éviter le N+1. `join fetch` s'écrit dans une requête JPQL. `@EntityGraph` s'ajoute sur une méthode de repository, même une requête dérivée, en listant les attributs à charger.

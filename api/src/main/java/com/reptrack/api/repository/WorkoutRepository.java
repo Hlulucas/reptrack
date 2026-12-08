@@ -1,10 +1,13 @@
 package com.reptrack.api.repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.reptrack.api.entity.Workout;
 
@@ -28,4 +31,16 @@ public interface WorkoutRepository extends JpaRepository<Workout, Long> {
 	/** Une séance, seulement si elle appartient à cet utilisateur. */
 	@EntityGraph(attributePaths = { "sets", "sets.exercise" })
 	Optional<Workout> findByIdAndUserId(Long id, Long userId);
+
+	// --- Statistiques ---
+
+	/** select count(*) from workouts where user_id = ? */
+	long countByUserId(Long userId);
+
+	/** select count(*) from workouts where user_id = ? and workout_date between ? and ? */
+	long countByUserIdAndDateBetween(Long userId, LocalDate start, LocalDate end);
+
+	/** Date de la dernière séance, ou null s'il n'y en a aucune. Requête écrite en JPQL (sur les entités). */
+	@Query("select max(w.date) from Workout w where w.user.id = :userId")
+	LocalDate findLastWorkoutDate(@Param("userId") Long userId);
 }
