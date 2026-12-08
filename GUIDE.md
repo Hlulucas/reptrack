@@ -14,8 +14,9 @@ Il sert à réviser avant un entretien. Les questions qu'on peut me poser, avec 
 7. [La base de données : Flyway et entités JPA (étape 3)](#7-la-base-de-données--flyway-et-entités-jpa-étape-3)
 8. [Architecture en couches et cycle d'une requête (étape 4)](#8-architecture-en-couches-et-cycle-dune-requête-étape-4)
 9. [Sécurité : inscription, connexion et JWT (étape 4)](#9-sécurité--inscription-connexion-et-jwt-étape-4)
-10. [À venir](#10-à-venir)
-11. [Questions d'entretien](#11-questions-dentretien)
+10. [Séances : CRUD et contrôle d'accès (étape 5)](#10-séances--crud-et-contrôle-daccès-étape-5)
+11. [À venir](#11-à-venir)
+12. [Questions d'entretien](#12-questions-dentretien)
 
 ---
 
@@ -341,14 +342,78 @@ On utilise les briques officielles de Spring Security (`spring-boot-starter-secu
 | 401 Unauthorized | Pas authentifié : jeton absent, invalide ou expiré, ou mauvais identifiants | `GET /api/me` sans jeton |
 | 409 Conflict | Conflit avec l'existant | Email déjà utilisé |
 
-## 10. À venir
+## 10. Séances : CRUD et contrôle d'accès (étape 5)
+
+**CRUD** = Create, Read, Update, Delete : les quatre opérations de base sur une ressource.
+
+### Les routes
+
+| Méthode | Route | Rôle | Réponse |
+|---|---|---|---|
+| GET | `/api/exercises` | Catalogue, trié par nom | 200 |
+| GET | `/api/workouts` | Mes séances, les plus récentes d'abord (résumé : nombre de séries, exercices) | 200 |
+| GET | `/api/workouts/{id}` | Détail d'une séance avec ses séries | 200 ou 404 |
+| POST | `/api/workouts` | Crée une séance | **201 Created** + en-tête `Location: /api/workouts/{id}` |
+| PUT | `/api/workouts/{id}` | Remplace la date, les notes et **toute** la liste des séries | 200 ou 404 |
+| DELETE | `/api/workouts/{id}` | Supprime la séance et ses séries | **204 No Content** ou 404 |
+
+Exemple de corps pour `POST` ou `PUT` :
+
+```json
+{
+  "date": "2026-12-07",
+  "notes": "Séance haut du corps",
+  "sets": [
+    { "exerciseId": 9, "reps": 8 },
+    { "exerciseId": 9, "reps": 6, "weightKg": 10 },
+    { "exerciseId": 22, "durationSeconds": 60 }
+  ]
+}
+```
+
+### Le contrôle d'accès : chacun ses séances
+
+C'est la règle la plus importante du projet. Elle repose sur deux principes :
+
+1. **L'id de l'utilisateur vient toujours du jeton**, jamais de l'URL ni du corps de la requête. Le client ne peut pas dire « je suis l'utilisateur 3 » : c'est le jeton signé qui le dit.
+2. **Toutes les recherches filtrent sur l'utilisateur** : `findByIdAndUserId(id, userId)` produit `where id = ? and user_id = ?`. Une séance d'un autre utilisateur n'est donc jamais trouvée.
+
+Si Bob demande la séance d'Alice, il reçoit un **404 « Séance introuvable »**, et pas un 403 « Interdit ». Un 403 confirmerait que la séance n'existe pas seulement « pour lui », mais qu'elle existe bien. Comme les id se suivent (1, 2, 3...), il pourrait alors compter les séances de tous les utilisateurs.
+
+### Deux niveaux de validation
+
+| Niveau | Où | Exemples |
+|---|---|---|
+| **Format** | Annotations dans les DTO (`@NotNull`, `@Positive`, `@Digits`...) | Date obligatoire, au moins une série, répétitions positives, lest avec 2 décimales au plus |
+| **Règles métier** | `WorkoutService` | L'exercice existe ; un exercice en répétitions demande des `reps`, un exercice en durée demande des `durationSeconds` |
+
+`List<@Valid SetRequest>` fait valider aussi **chaque série** de la liste. Les erreurs indiquent laquelle : `"sets[0].reps": "Le nombre de répétitions doit être positif"`.
+
+### Les transactions
+
+`@Transactional` sur une méthode de service : toutes ses requêtes SQL forment un bloc. Si une exception survient au milieu, tout est **annulé** (rollback). Une séance n'est donc jamais enregistrée à moitié, sans ses séries.
+
+- `@Transactional(readOnly = true)` pour les lectures : Hibernate ne cherche pas de modifications à enregistrer, c'est plus léger.
+- Dans `updateWorkout`, on n'appelle pas `save()` : une entité chargée dans une transaction est **suivie** par JPA (*dirty checking*), et ses modifications sont écrites automatiquement à la fin. On appelle seulement `flush()` pour connaître tout de suite les id des nouvelles séries.
+
+### Charger efficacement : `@EntityGraph`
+
+Pour afficher la liste des séances, il faut aussi leurs séries et le nom des exercices. Sans précaution, Hibernate ferait 1 requête pour les séances, puis une par séance pour ses séries : c'est le **problème N+1**. `@EntityGraph(attributePaths = {"sets", "sets.exercise"})` demande de tout charger en **une seule requête** avec des jointures.
+
+De même, `buildSets` charge tous les exercices cités en une requête (`findAllById`) au lieu d'une par série.
+
+### PUT remplace tout
+
+`PUT` envoie la séance complète. L'ancienne liste de séries est vidée et remplacée : grâce à `orphanRemoval = true`, les séries retirées sont supprimées de la base. C'est plus simple que de comparer les séries une à une, et c'est ce que fera l'écran de modification de l'appli.
+
+## 11. À venir
 
 Ces parties seront remplies au fil des étapes :
 
 - Tests avec JUnit et MockMvc (étape 7)
 - Appli Expo : navigation, appels à l'API, stockage du jeton (étapes 9 à 12)
 
-## 11. Questions d'entretien
+## 12. Questions d'entretien
 
 **Pourquoi faire tourner PostgreSQL dans Docker plutôt que l'installer sur Windows ?**
 Pour trois raisons. D'abord, c'est **reproductible** : la version est écrite dans `docker-compose.yml`, et n'importe qui lance la même base avec une seule commande. Ensuite, c'est **isolé** : rien n'est installé dans Windows, et on peut tout supprimer d'un coup. Enfin, c'est **proche de la production**, où les applications tournent souvent dans des conteneurs.
@@ -424,3 +489,18 @@ L'attaque CSRF exploite le fait qu'un navigateur envoie automatiquement les cook
 
 **Pourquoi la validation est-elle dans le DTO et pas dans le service ?**
 Les annotations (`@NotBlank`, `@Email`, `@Size`) vérifient le **format** des données, dès l'entrée, et renvoient tous les champs en erreur d'un coup. Le service vérifie les **règles métier**, qui demandent souvent la base, comme « l'email est-il déjà utilisé ? ».
+
+**Comment empêchez-vous un utilisateur de voir les séances d'un autre ?**
+L'id de l'utilisateur est lu dans le jeton signé, jamais dans la requête. Toutes les requêtes sur les séances filtrent sur cet id (`findByIdAndUserId`). Une séance d'un autre utilisateur n'est donc jamais trouvée, et la réponse est un 404. Des tests automatiques vérifient la lecture, la modification et la suppression.
+
+**Pourquoi un 404 et pas un 403 pour la séance d'un autre ?**
+Un 403 confirmerait que la ressource existe. Avec des id qui se suivent, un attaquant pourrait en déduire combien de séances existent. Le 404 ne révèle rien.
+
+**Que fait `@Transactional` ?**
+Toutes les opérations sur la base dans la méthode forment une transaction : soit tout est validé (commit), soit tout est annulé (rollback) en cas d'exception. En plus, Hibernate enregistre automatiquement à la fin les modifications des entités chargées.
+
+**Quelle différence entre PUT et PATCH ?**
+PUT remplace la ressource entière : on envoie tous les champs. PATCH ne modifie que les champs envoyés. J'ai choisi PUT, plus simple : l'écran de modification renvoie la séance complète.
+
+**Qu'est-ce qu'une méthode idempotente ?**
+Une méthode qu'on peut répéter sans changer le résultat après le premier appel. GET, PUT et DELETE sont idempotents : envoyer deux fois le même PUT donne le même état. POST ne l'est pas : deux POST créent deux séances.
