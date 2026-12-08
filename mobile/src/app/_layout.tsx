@@ -46,7 +46,7 @@ function RootNavigator() {
 
       {/* Écrans réservés aux visiteurs non connectés. */}
       <Stack.Protected guard={!isSignedIn}>
-        <Stack.Screen name="login" options={{ headerShown: false }} />
+        <Stack.Screen name="login" options={{ headerShown: false, title: 'Connexion' }} />
         <Stack.Screen name="register" options={{ title: 'Créer un compte' }} />
       </Stack.Protected>
     </Stack>

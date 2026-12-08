@@ -19,8 +19,9 @@ Il sert à réviser avant un entretien. Les questions qu'on peut me poser, avec 
 12. [Les tests (étape 7)](#12-les-tests-étape-7)
 13. [Swagger et gestion des erreurs (étape 8)](#13-swagger-et-gestion-des-erreurs-étape-8)
 14. [L'appli mobile : Expo et connexion à l'API (étape 9)](#14-lappli-mobile--expo-et-connexion-à-lapi-étape-9)
-15. [À venir](#15-à-venir)
-16. [Questions d'entretien](#16-questions-dentretien)
+15. [Écrans de connexion et d'inscription (étape 10)](#15-écrans-de-connexion-et-dinscription-étape-10)
+16. [À venir](#16-à-venir)
+17. [Questions d'entretien](#17-questions-dentretien)
 
 ---
 
@@ -693,14 +694,56 @@ npm run typecheck             # vérification TypeScript
 - `npx expo export --platform android` : l'appli se compile pour Android ;
 - dans le navigateur, avec l'API lancée : sans jeton, redirection vers `/login` ; avec un jeton valide, la session est restaurée par `GET /api/me` ; avec un jeton invalide, il est effacé et on revient à `/login` ; la déconnexion efface le jeton.
 
-## 15. À venir
+## 15. Écrans de connexion et d'inscription (étape 10)
+
+### Les composants réutilisables (`src/components/`)
+
+| Composant | Rôle |
+|---|---|
+| `TextField` | Un libellé, la zone de saisie (`TextInput`) et le message d'erreur du champ en rouge |
+| `Button` | Bouton aux trois styles (`primary`, `secondary`, `danger`), avec indicateur de chargement qui empêche le double appui |
+| `ErrorMessage` | Encadré rouge pour une erreur générale, avec un bouton « Réessayer » facultatif |
+| `FormLayout` | Fait défiler le formulaire et le remonte quand le clavier s'ouvre |
+| `LoadingView` | Indicateur de chargement plein écran |
+
+Les écrans n'ont ainsi presque pas de style à eux : changer une couleur dans `theme.ts` change toute l'appli.
+
+### Les champs contrôlés
+
+```tsx
+const [email, setEmail] = useState('');
+<TextField label="Email" value={email} onChangeText={setEmail} />
+```
+
+La valeur du champ vient de l'état React, et chaque frappe met l'état à jour. On parle de **composant contrôlé** : au moment d'envoyer le formulaire, toutes les valeurs sont déjà dans l'état.
+
+Les propriétés de clavier aident l'utilisateur sur téléphone : `keyboardType="email-address"` affiche le clavier avec `@`, `autoCapitalize="none"` évite une majuscule automatique dans l'email, `secureTextEntry` masque le mot de passe, et `autoComplete` permet au gestionnaire de mots de passe du téléphone de proposer ses identifiants.
+
+### Deux niveaux de validation
+
+1. **Dans l'appli**, avant l'envoi : champs vides, mot de passe trop court, confirmation différente. Le message est immédiat, sans attendre le réseau. La confirmation du mot de passe n'existe que dans l'appli : l'API n'en a pas besoin.
+2. **Dans l'API**, toujours : c'est la seule validation fiable, car on peut appeler l'API sans passer par l'appli. Quand elle répond 400, `ApiError.fieldErrors` contient un message par champ (`{ "email": "L'email n'est pas valide" }`), affiché sous le champ concerné. Les autres erreurs (401 mauvais identifiants, 409 email déjà utilisé, serveur injoignable) s'affichent dans l'encadré rouge.
+
+### Le déroulement d'une connexion
+
+1. `handleSubmit` vérifie les champs, puis passe `isSubmitting` à `true` : le bouton affiche un indicateur et ne peut plus être appuyé.
+2. `signIn()` du contexte appelle `POST /api/auth/login`, enregistre le jeton dans SecureStore et met à jour `user`.
+3. Le changement de `user` réaffiche `_layout.tsx` : `Stack.Protected` rend l'écran de connexion inaccessible et affiche les séances. **Aucune navigation n'est écrite dans l'écran de connexion.**
+4. En cas d'erreur, le `catch` affiche le message, et le `finally` réactive le bouton.
+
+L'inscription suit le même chemin avec `signUp()` et `POST /api/auth/register` : un compte créé est aussitôt connecté.
+
+### Comment l'étape a été vérifiée
+
+Dans le navigateur, au format d'un téléphone (375 × 812), avec l'API lancée : formulaire vide, mauvais identifiants (« Email ou mot de passe incorrect »), mot de passe trop court et confirmation différente (erreurs affichées par l'appli), email invalide (erreur renvoyée par l'API sous le champ), puis inscription réussie qui mène directement aux séances.
+
+## 16. À venir
 
 Ces parties seront remplies au fil des étapes :
-- Écrans de connexion et d'inscription (étape 10)
 - Écrans des séances (étape 11)
 - Écran de progression (étape 12)
 
-## 16. Questions d'entretien
+## 17. Questions d'entretien
 
 **Pourquoi faire tourner PostgreSQL dans Docker plutôt que l'installer sur Windows ?**
 Pour trois raisons. D'abord, c'est **reproductible** : la version est écrite dans `docker-compose.yml`, et n'importe qui lance la même base avec une seule commande. Ensuite, c'est **isolé** : rien n'est installé dans Windows, et on peut tout supprimer d'un coup. Enfin, c'est **proche de la production**, où les applications tournent souvent dans des conteneurs.
@@ -857,3 +900,15 @@ Les navigateurs empêchent une page de lire les réponses d'une autre origine (p
 
 **CORS protège-t-il l'API contre les attaques ?**
 Non. CORS est une règle appliquée par les navigateurs pour protéger leurs utilisateurs. Un script ou `curl` peut appeler l'API sans tenir compte de CORS. La protection de l'API, c'est l'authentification JWT et les contrôles d'accès.
+
+**Pourquoi valider les formulaires à la fois dans l'appli et dans l'API ?**
+La validation dans l'appli sert le confort : un message immédiat, sans aller-retour réseau. Celle de l'API sert la sécurité et l'intégrité des données : n'importe qui peut appeler l'API directement, sans passer par l'appli. L'appli affiche aussi les erreurs par champ renvoyées par l'API.
+
+**Comment l'appli passe-t-elle de l'écran de connexion aux séances ?**
+Il n'y a pas de navigation à écrire. Après une connexion réussie, le contexte met à jour l'utilisateur ; la mise en page racine se réaffiche, et `Stack.Protected` rend accessibles les écrans privés et inaccessibles ceux de connexion. La navigation découle de l'état.
+
+**Qu'est-ce qu'un composant contrôlé ?**
+Un champ dont la valeur vient de l'état React (`value={email}`) et qui met cet état à jour à chaque frappe (`onChangeText={setEmail}`). L'état est la seule source de vérité : on peut valider, vider ou préremplir le champ simplement en changeant l'état.
+
+**Comment empêchez-vous un double envoi du formulaire ?**
+Pendant l'appel à l'API, `isSubmitting` vaut `true` : le bouton est désactivé et affiche un indicateur de chargement. Le `finally` le réactive, que l'appel ait réussi ou échoué.
