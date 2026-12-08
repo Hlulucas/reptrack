@@ -21,8 +21,9 @@ Il sert à réviser avant un entretien. Les questions qu'on peut me poser, avec 
 14. [L'appli mobile : Expo et connexion à l'API (étape 9)](#14-lappli-mobile--expo-et-connexion-à-lapi-étape-9)
 15. [Écrans de connexion et d'inscription (étape 10)](#15-écrans-de-connexion-et-dinscription-étape-10)
 16. [Écrans des séances (étape 11)](#16-écrans-des-séances-étape-11)
-17. [À venir](#17-à-venir)
-18. [Questions d'entretien](#18-questions-dentretien)
+17. [Résumé et progression par exercice (étape 12)](#17-résumé-et-progression-par-exercice-étape-12)
+18. [À venir](#18-à-venir)
+19. [Questions d'entretien](#19-questions-dentretien)
 
 ---
 
@@ -806,12 +807,53 @@ Dans le navigateur au format téléphone : liste vide, création d'une séance d
 
 Problème rencontré : dans un navigateur, la fenêtre de choix d'exercice restait affichée hors de l'écran après sa fermeture, et captait la saisie au clavier. react-native-web attend la fin d'une animation CSS pour retirer la fenêtre, et cette animation ne se termine pas quand la page n'est pas au premier plan. L'animation est donc désactivée en mode web uniquement.
 
-## 17. À venir
+## 17. Résumé et progression par exercice (étape 12)
+
+### Le résumé sur l'accueil
+
+`SummaryCard` affiche les chiffres de `GET /api/stats/summary` en haut de la liste : séances de la semaine (du lundi au dimanche), séances au total, séries au total, et la date de la dernière séance. Le résumé est chargé **séparément** de la liste (deux `useApiData`) : si son appel échoue, la liste reste utilisable. Tirer la liste vers le bas recharge les deux.
+
+### Les écrans de progression
+
+| Fichier | Route | Rôle |
+|---|---|---|
+| `src/app/progress/index.tsx` | `/progress` | Choix de l'exercice : « Mes exercices » (déjà pratiqués, les plus fréquents d'abord), puis les autres |
+| `src/app/progress/[exerciseId].tsx` | `/progress/9` | Meilleure série, graphique du volume par séance, historique |
+
+**Comment savoir quels exercices ont été pratiqués ?** L'API n'a pas de route pour ça, mais la liste des séances (`GET /api/workouts`) donne le nom des exercices de chaque séance. L'écran compte, pour chaque nom, le nombre de séances, et l'associe au catalogue (les noms sont uniques en base). Pas besoin d'ajouter une route à l'API.
+
+La page d'un exercice affiche les données de `GET /api/stats/exercises/{id}` :
+- la **meilleure série** (règle calculée par l'API : la plus lourde, puis le plus de répétitions ; la plus longue pour un exercice en durée) ;
+- le **graphique** du volume par séance ;
+- l'**historique**, des plus récentes aux plus anciennes : nombre de séries, lest maximal, volume. Un appui ouvre la séance.
+
+Un exercice jamais pratiqué affiche un message à la place (« Pas encore de séance »).
+
+### Le graphique sans bibliothèque (`VolumeChart`)
+
+Un histogramme, c'est des rectangles dont la hauteur est proportionnelle à une valeur. Pas besoin d'une bibliothèque de graphiques (lourde, et une dépendance de plus) : chaque barre est une `View` dont la hauteur vaut `volume / volumeMax × 140` pixels.
+
+Choix de lisibilité :
+- **une seule série**, donc pas de légende : le titre (« Répétitions par séance ») dit ce qu'on mesure ;
+- les barres partent toutes de **zéro** (une barre qui ne part pas de zéro exagère les écarts), sont fines (24 px au plus), arrondies en haut et carrées sur la ligne de base ;
+- la valeur n'est écrite que sur la **meilleure** et la **dernière** séance : une valeur sur chaque barre serait illisible sur un téléphone ;
+- un **appui sur une barre** affiche sa date et sa valeur au-dessus du graphique (l'équivalent du survol sur ordinateur), et les autres barres s'estompent ;
+- chaque barre a un `accessibilityLabel` (« 14 nov. : 17 rép. ») lu par le lecteur d'écran, et l'historique en dessous donne toutes les valeurs sous forme de liste ;
+- seules les 10 dernières séances sont dessinées, pour garder des barres assez larges ; l'historique est complet.
+
+Le **volume** d'une séance, calculé par l'API, est le total des répétitions (exercice à répétitions) ou des secondes (exercice en durée). Il ne tient pas compte du lest : la meilleure série et le lest maximal de chaque séance le montrent à côté.
+
+### Comment l'étape a été vérifiée
+
+Avec un compte de démonstration fictif (`alex.demo@example.com`) et 12 séances sur 4 semaines créées par un script via l'API : résumé (2 séances cette semaine, 12 au total, 96 séries), liste des exercices pratiqués, progression des tractions (meilleure série 8 rép. à +7,5 kg, graphique, appui sur une barre), du gainage (durées en minutes et secondes) et d'un exercice jamais pratiqué. `npm run typecheck` et `npx expo export --platform android` passent.
+
+## 18. À venir
 
 Ces parties seront remplies au fil des étapes :
-- Écran de progression (étape 12)
+- README final avec captures d'écran, publication sur GitHub (étape 13)
+- Ajout au portfolio (étape 14)
 
-## 18. Questions d'entretien
+## 19. Questions d'entretien
 
 **Pourquoi faire tourner PostgreSQL dans Docker plutôt que l'installer sur Windows ?**
 Pour trois raisons. D'abord, c'est **reproductible** : la version est écrite dans `docker-compose.yml`, et n'importe qui lance la même base avec une seule commande. Ensuite, c'est **isolé** : rien n'est installé dans Windows, et on peut tout supprimer d'un coup. Enfin, c'est **proche de la production**, où les applications tournent souvent dans des conteneurs.
@@ -1004,3 +1046,15 @@ Pour ne pas dupliquer la saisie des séries, la validation et l'affichage des er
 
 **Pourquoi `router.replace` après une création, et pas `router.push` ?**
 `replace` remplace le formulaire par le détail de la séance dans la pile de navigation. Le bouton retour du détail ramène ainsi à la liste. Avec `push`, il ramènerait au formulaire déjà envoyé.
+
+**Comment avez-vous fait le graphique de progression ?**
+Sans bibliothèque : chaque barre est une `View` dont la hauteur est proportionnelle au volume de la séance. C'est une vingtaine de lignes de mise en page, que je peux expliquer entièrement. Pour des graphiques plus riches (courbes, zoom), j'utiliserais une bibliothèque comme Victory Native.
+
+**Pourquoi les barres partent-elles toutes de zéro ?**
+La longueur d'une barre représente la valeur. Si l'axe commençait à 15, une séance à 20 répétitions paraîtrait plus de deux fois plus haute qu'une à 17, alors qu'il n'y a que 18 % d'écart : le graphique tromperait le lecteur.
+
+**Le graphique est-il accessible ?**
+Chaque barre a une description lue par le lecteur d'écran (date et valeur), un appui affiche la valeur en texte, et l'historique sous le graphique donne toutes les valeurs sous forme de liste. La couleur n'est jamais la seule information.
+
+**Pourquoi ne pas avoir ajouté une route « exercices pratiqués » à l'API ?**
+La liste des séances, déjà chargée par l'appli, contient le nom des exercices de chaque séance : compter les séances par exercice se fait en quelques lignes côté appli. J'aurais ajouté une route si la liste devenait trop grosse, par exemple avec une requête SQL `GROUP BY` qui renvoie directement les comptes.

@@ -45,6 +45,8 @@ function RootNavigator() {
         <Stack.Screen name="workouts/new" options={{ title: 'Nouvelle séance' }} />
         <Stack.Screen name="workouts/[id]/index" options={{ title: 'Séance' }} />
         <Stack.Screen name="workouts/[id]/edit" options={{ title: 'Modifier la séance' }} />
+        <Stack.Screen name="progress/index" options={{ title: 'Progression' }} />
+        <Stack.Screen name="progress/[exerciseId]" options={{ title: 'Progression' }} />
         <Stack.Screen name="profile" options={{ title: 'Profil' }} />
       </Stack.Protected>
 

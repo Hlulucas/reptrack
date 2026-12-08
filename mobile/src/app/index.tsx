@@ -1,19 +1,27 @@
 import { Stack, useRouter } from 'expo-router';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
-import { getWorkouts } from '@/api/endpoints';
+import { getSummary, getWorkouts } from '@/api/endpoints';
 import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { HeaderButton } from '@/components/HeaderButton';
 import { LoadingView } from '@/components/LoadingView';
+import { SummaryCard } from '@/components/stats/SummaryCard';
 import { WorkoutCard } from '@/components/workout/WorkoutCard';
 import { useApiData } from '@/hooks/useApiData';
 import { colors, spacing } from '@/theme';
 
-/** L'écran d'accueil : la liste de mes séances, de la plus récente à la plus ancienne. */
+/** L'écran d'accueil : le résumé de mon activité et la liste de mes séances, des plus récentes aux plus anciennes. */
 export default function WorkoutsScreen() {
   const router = useRouter();
   const { data: workouts, error, isLoading, reload } = useApiData(getWorkouts);
+  // Le résumé est chargé à part : s'il échoue, la liste reste utilisable.
+  const summary = useApiData(getSummary);
+
+  function reloadAll() {
+    reload();
+    summary.reload();
+  }
 
   // <Stack.Screen> placé dans l'écran permet de régler sa barre de titre (ici un bouton à droite).
   const header = (
@@ -48,11 +56,19 @@ export default function WorkoutsScreen() {
         contentContainerStyle={styles.list}
         // Tirer la liste vers le bas pour la recharger
         refreshing={isLoading}
-        onRefresh={reload}
+        onRefresh={reloadAll}
         ListHeaderComponent={
           <View style={styles.header}>
             {error ? <ErrorMessage message={error} onRetry={reload} /> : null}
-            <Button title="Nouvelle séance" onPress={() => router.push('/workouts/new')} />
+            {summary.data ? <SummaryCard summary={summary.data} /> : null}
+            <View style={styles.actions}>
+              <View style={styles.action}>
+                <Button title="Nouvelle séance" onPress={() => router.push('/workouts/new')} />
+              </View>
+              <View style={styles.action}>
+                <Button title="Progression" variant="secondary" onPress={() => router.push('/progress')} />
+              </View>
+            </View>
           </View>
         }
         ListEmptyComponent={
@@ -77,6 +93,13 @@ const styles = StyleSheet.create({
   },
   header: {
     gap: spacing.md,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  action: {
+    flex: 1,
   },
   empty: {
     alignItems: 'center',

@@ -78,6 +78,11 @@ export function formatSet(set: { reps: number | null; weightKg: number | null; d
   return set.weightKg ? `${reps} · +${formatWeight(set.weightKg)}` : reps;
 }
 
+/** Le volume d'une séance : "22 rép." (exercice à répétitions) ou "2 min 30 s" (exercice en durée). */
+export function formatVolume(volume: number, exerciseType: 'REPS' | 'DURATION'): string {
+  return exerciseType === 'DURATION' ? formatDuration(volume) : `${volume} rép.`;
+}
+
 /** "mardi 8 décembre" → "Mardi 8 décembre" */
 export function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
