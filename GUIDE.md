@@ -20,8 +20,9 @@ Il sert à réviser avant un entretien. Les questions qu'on peut me poser, avec 
 13. [Swagger et gestion des erreurs (étape 8)](#13-swagger-et-gestion-des-erreurs-étape-8)
 14. [L'appli mobile : Expo et connexion à l'API (étape 9)](#14-lappli-mobile--expo-et-connexion-à-lapi-étape-9)
 15. [Écrans de connexion et d'inscription (étape 10)](#15-écrans-de-connexion-et-dinscription-étape-10)
-16. [À venir](#16-à-venir)
-17. [Questions d'entretien](#17-questions-dentretien)
+16. [Écrans des séances (étape 11)](#16-écrans-des-séances-étape-11)
+17. [À venir](#17-à-venir)
+18. [Questions d'entretien](#18-questions-dentretien)
 
 ---
 
@@ -737,13 +738,80 @@ L'inscription suit le même chemin avec `signUp()` et `POST /api/auth/register` 
 
 Dans le navigateur, au format d'un téléphone (375 × 812), avec l'API lancée : formulaire vide, mauvais identifiants (« Email ou mot de passe incorrect »), mot de passe trop court et confirmation différente (erreurs affichées par l'appli), email invalide (erreur renvoyée par l'API sous le champ), puis inscription réussie qui mène directement aux séances.
 
-## 16. À venir
+## 16. Écrans des séances (étape 11)
+
+### Les écrans et leurs routes
+
+| Fichier | Route | Rôle |
+|---|---|---|
+| `src/app/index.tsx` | `/` | Liste de mes séances (plus récentes d'abord), bouton « Nouvelle séance », lien vers le profil |
+| `src/app/workouts/new.tsx` | `/workouts/new` | Création d'une séance |
+| `src/app/workouts/[id]/index.tsx` | `/workouts/12` | Détail : séries regroupées par exercice, boutons Modifier et Supprimer |
+| `src/app/workouts/[id]/edit.tsx` | `/workouts/12/edit` | Modification (même formulaire, prérempli) |
+| `src/app/profile.tsx` | `/profile` | Nom, email et déconnexion |
+
+Les crochets `[id]` font un **segment dynamique** : `useLocalSearchParams()` donne la valeur de l'URL, toujours sous forme de texte (d'où le `Number(id)`). Tous ces écrans sont déclarés dans le groupe `Stack.Protected guard={isSignedIn}` de `_layout.tsx`.
+
+### Charger les données : le hook `useApiData`
+
+```tsx
+const { data: workouts, error, isLoading, reload } = useApiData(getWorkouts);
+```
+
+Un **hook personnalisé** regroupe une logique réutilisée par plusieurs écrans : un état pour les données, un pour l'erreur, un pour le chargement, et une fonction `reload`. Il utilise `useFocusEffect` d'expo-router, qui relance le chargement **à chaque fois que l'écran redevient visible**. C'est ce qui met la liste à jour après une création ou une suppression, sans rien écrire de plus.
+
+Piège : la fonction passée doit être **stable**. `getWorkouts` l'est (fonction du module). Pour le détail, `() => getWorkout(id)` serait recréée à chaque affichage et relancerait le chargement sans fin : on l'entoure de `useCallback(..., [id])`, qui garde la même fonction tant que l'id ne change pas.
+
+Chaque écran traite les trois états : **chargement** (`LoadingView`), **erreur** (`ErrorMessage` avec « Réessayer ») et **données**. La liste gère aussi le cas vide (« Aucune séance pour l'instant »).
+
+### La liste : `FlatList`
+
+`FlatList` n'affiche que les éléments visibles à l'écran (virtualisation) : elle reste fluide même avec des centaines de séances. `keyExtractor` donne à React une clé unique par ligne, et `refreshing` / `onRefresh` ajoutent le « tirer pour recharger ».
+
+### Le formulaire de séance (`src/components/workout/`)
+
+Un seul composant `WorkoutForm` sert à la création et à la modification. La seule différence : `initialWorkout` (absent en création) et la fonction `onSubmit` fournie par l'écran.
+
+| Fichier | Rôle |
+|---|---|
+| `WorkoutForm.tsx` | État du formulaire, validation, envoi |
+| `DateStepper.tsx` | Date avec deux flèches (jour précédent / suivant), sans date future |
+| `SetEditor.tsx` | Une série : répétitions et lest, ou durée selon le type d'exercice |
+| `ExercisePicker.tsx` | Fenêtre (`Modal`) de choix d'exercice, avec recherche sans accents et classement par groupe musculaire (`SectionList`) |
+| `setDraft.ts` | Le type d'une série en cours de saisie et les fonctions de conversion et de validation |
+
+**Pourquoi des valeurs en texte (`SetDraft`) ?** Un champ contient du texte : « 7,5 », « » ou « 1O » (avec la lettre O). On garde ce texte tel quel pendant la saisie, et on ne le convertit en nombre qu'à l'envoi, après validation (`validateDraft`, mêmes règles que l'API). La virgule décimale française est acceptée et transformée en point (`7,5` → `7.5`).
+
+**La clé locale `key`** : quand on supprime la 2e série sur 4, React doit savoir quelle ligne retirer. L'index ne convient pas (les suivantes changent d'index) : chaque série reçoit donc un numéro unique à sa création.
+
+**Mises à jour de l'état sous forme de fonction** : `setSets(current => [...current, newDraft(exercise)])` part toujours de la liste à jour, même si plusieurs mises à jour s'enchaînent avant le réaffichage.
+
+**Pratique à la salle** : « Refaire la dernière série » copie la série précédente (même exercice, mêmes valeurs). Trois séries de tractions se saisissent en quelques appuis.
+
+**Après l'envoi** : la création fait `router.replace('/workouts/12')` (le bouton retour du détail ramène à la liste, pas au formulaire) ; la modification fait `router.back()`, et le détail se recharge grâce à `useFocusEffect`.
+
+### Supprimer avec confirmation
+
+`confirmAction()` (`src/utils/confirm.ts`) renvoie une promesse : `true` si l'utilisateur confirme. Sur téléphone elle affiche la boîte de dialogue native (`Alert.alert`) ; dans un navigateur, où `Alert` ne fait rien, elle utilise `window.confirm`. La même fonction sert pour la déconnexion.
+
+### L'affichage en français (`src/utils/format.ts`)
+
+- Les dates de l'API (`"2026-12-08"`) deviennent « Mardi 8 décembre 2026 ». La date est lue en **heure locale** : `new Date("2026-12-08")` la lirait en UTC, ce qui peut décaler d'un jour selon le fuseau horaire.
+- Les jours et les mois sont dans des tableaux écrits à la main : le résultat est le même sur Android, iOS et le web, sans dépendre des données de langue du téléphone.
+- Une série s'affiche « 8 rép. · +7,5 kg » ou « 1 min 30 s ».
+
+### Comment l'étape a été vérifiée
+
+Dans le navigateur au format téléphone : liste vide, création d'une séance de 6 séries (recherche « developpe » sans accent, lest « 7,5 », série copiée, gainage sans durée refusé avec le message sous la série), détail regroupé par exercice, modification (date reculée d'un jour, répétitions changées), suppression annulée puis confirmée, séance d'un autre utilisateur ouverte par son URL (« Séance introuvable »), profil. `npm run typecheck` et `npx expo export --platform android` passent.
+
+Problème rencontré : dans un navigateur, la fenêtre de choix d'exercice restait affichée hors de l'écran après sa fermeture, et captait la saisie au clavier. react-native-web attend la fin d'une animation CSS pour retirer la fenêtre, et cette animation ne se termine pas quand la page n'est pas au premier plan. L'animation est donc désactivée en mode web uniquement.
+
+## 17. À venir
 
 Ces parties seront remplies au fil des étapes :
-- Écrans des séances (étape 11)
 - Écran de progression (étape 12)
 
-## 17. Questions d'entretien
+## 18. Questions d'entretien
 
 **Pourquoi faire tourner PostgreSQL dans Docker plutôt que l'installer sur Windows ?**
 Pour trois raisons. D'abord, c'est **reproductible** : la version est écrite dans `docker-compose.yml`, et n'importe qui lance la même base avec une seule commande. Ensuite, c'est **isolé** : rien n'est installé dans Windows, et on peut tout supprimer d'un coup. Enfin, c'est **proche de la production**, où les applications tournent souvent dans des conteneurs.
@@ -912,3 +980,27 @@ Un champ dont la valeur vient de l'état React (`value={email}`) et qui met cet 
 
 **Comment empêchez-vous un double envoi du formulaire ?**
 Pendant l'appel à l'API, `isSubmitting` vaut `true` : le bouton est désactivé et affiche un indicateur de chargement. Le `finally` le réactive, que l'appel ait réussi ou échoué.
+
+**Comment la liste des séances se met-elle à jour après une création ?**
+Le hook `useApiData` utilise `useFocusEffect` : le chargement est relancé à chaque fois que l'écran redevient visible. En revenant sur la liste, elle est donc rechargée depuis l'API. Pour une appli plus grosse, une bibliothèque de cache comme TanStack Query éviterait des rechargements inutiles.
+
+**Qu'est-ce qu'un hook personnalisé ?**
+Une fonction dont le nom commence par `use` et qui utilise d'autres hooks (`useState`, `useCallback`...). Elle permet de partager une logique entre plusieurs composants. `useApiData` regroupe le chargement, l'erreur et le rechargement, utilisés par presque tous les écrans.
+
+**À quoi sert `useCallback` ?**
+À garder la même fonction d'un affichage à l'autre tant que ses dépendances ne changent pas. Sans lui, la fonction de chargement du détail serait recréée à chaque affichage, et l'effet qui dépend d'elle se relancerait sans fin.
+
+**Pourquoi `FlatList` plutôt qu'un `map` dans une `ScrollView` ?**
+`FlatList` n'affiche que les éléments visibles et recycle les autres (virtualisation). Avec des centaines de séances, une `ScrollView` les afficherait toutes d'un coup et l'appli ralentirait.
+
+**Pourquoi chaque série du formulaire a-t-elle une clé, et pas son index ?**
+React utilise la clé pour savoir quel élément a changé. Si on supprime la 2e série et que la clé est l'index, toutes les séries suivantes changent de clé : React peut alors associer un champ à la mauvaise série. Une clé unique et stable par série évite ce problème.
+
+**Pourquoi garder les valeurs du formulaire en texte ?**
+Parce qu'un champ de saisie contient du texte, éventuellement incomplet ou invalide. On le garde tel quel pendant la saisie, et on ne le convertit en nombre qu'à l'envoi, après l'avoir validé. Cela permet aussi d'accepter la virgule décimale française.
+
+**Pourquoi le même formulaire pour la création et la modification ?**
+Pour ne pas dupliquer la saisie des séries, la validation et l'affichage des erreurs. L'écran de création et celui de modification ne diffèrent que par les valeurs de départ et la fonction appelée à l'envoi (`createWorkout` ou `updateWorkout`) : le formulaire reçoit cette fonction en paramètre.
+
+**Pourquoi `router.replace` après une création, et pas `router.push` ?**
+`replace` remplace le formulaire par le détail de la séance dans la pile de navigation. Le bouton retour du détail ramène ainsi à la liste. Avec `push`, il ramènerait au formulaire déjà envoyé.

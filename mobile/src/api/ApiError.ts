@@ -28,3 +28,14 @@ export function errorMessage(error: unknown): string {
   }
   return 'Une erreur inattendue est survenue.';
 }
+
+/**
+ * Le message suivi des erreurs par champ, une par ligne.
+ * Utile quand les champs en erreur ne sont pas affichés un par un (par exemple "sets[2].reps").
+ */
+export function detailedErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && Object.keys(error.fieldErrors).length > 0) {
+    return [error.message, ...Object.values(error.fieldErrors)].join('\n');
+  }
+  return errorMessage(error);
+}

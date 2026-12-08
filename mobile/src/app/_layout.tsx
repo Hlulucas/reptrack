@@ -42,6 +42,10 @@ function RootNavigator() {
           et expo-router affiche le premier écran autorisé (ici /login). */}
       <Stack.Protected guard={isSignedIn}>
         <Stack.Screen name="index" options={{ title: 'Mes séances' }} />
+        <Stack.Screen name="workouts/new" options={{ title: 'Nouvelle séance' }} />
+        <Stack.Screen name="workouts/[id]/index" options={{ title: 'Séance' }} />
+        <Stack.Screen name="workouts/[id]/edit" options={{ title: 'Modifier la séance' }} />
+        <Stack.Screen name="profile" options={{ title: 'Profil' }} />
       </Stack.Protected>
 
       {/* Écrans réservés aux visiteurs non connectés. */}
