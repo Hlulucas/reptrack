@@ -16,8 +16,9 @@ Il sert à réviser avant un entretien. Les questions qu'on peut me poser, avec 
 9. [Sécurité : inscription, connexion et JWT (étape 4)](#9-sécurité--inscription-connexion-et-jwt-étape-4)
 10. [Séances : CRUD et contrôle d'accès (étape 5)](#10-séances--crud-et-contrôle-daccès-étape-5)
 11. [Statistiques et progression (étape 6)](#11-statistiques-et-progression-étape-6)
-12. [À venir](#12-à-venir)
-13. [Questions d'entretien](#13-questions-dentretien)
+12. [Les tests (étape 7)](#12-les-tests-étape-7)
+13. [À venir](#13-à-venir)
+14. [Questions d'entretien](#14-questions-dentretien)
 
 ---
 
@@ -459,14 +460,76 @@ Le **JPQL** ressemble au SQL, mais il porte sur les **entités et leurs attribut
 
 **Limite** : « cette semaine » est calculée avec la date du **serveur** (`LocalDate.now()`). Si l'API tournait sur un serveur dans un autre fuseau horaire, il faudrait que l'appli envoie son fuseau ou sa date du jour.
 
-## 12. À venir
+## 12. Les tests (étape 7)
+
+### Trois sortes de tests
+
+| Sorte | Exemple dans le projet | Ce qui démarre | Vitesse |
+|---|---|---|---|
+| **Unitaire** | `StatsServiceTest` | Une seule classe. Ses dépendances (repositories) sont remplacées par des **mocks** | Très rapide |
+| **Tranche** (*slice*) | `RepositoryTest` (`@DataJpaTest`) | Seulement JPA et la base H2 | Rapide |
+| **Intégration** | `AuthControllerTest`, `WorkoutControllerTest`... (`@SpringBootTest`) | Toute l'application : sécurité, contrôleurs, services, base | Plus lent |
+
+### Ce qui est testé (38 tests)
+
+| Classe | Tests | Contenu |
+|---|---|---|
+| `AuthControllerTest` | 11 | Inscription (normalisation de l'email, email déjà pris, données invalides), connexion (bons identifiants, mauvais mot de passe, email inconnu), jetons (absent, contenu modifié, expiré, autre émetteur) |
+| `WorkoutControllerTest` | 10 | Catalogue, création, liste triée, modification, suppression, validation (champs, séries, répétitions ou durée, exercice inconnu) |
+| `WorkoutAccessTest` | 5 | **Bob ne peut ni voir, ni lire, ni modifier, ni supprimer la séance d'Alice**, et elle ne compte pas dans ses statistiques |
+| `StatsControllerTest` | 4 | Résumé (vide, puis avec séances de cette semaine et d'avant), progression, exercice inconnu |
+| `StatsServiceTest` | 4 | Règles de la meilleure série (plus lourde puis plus de répétitions, égalité, durée), volume par séance |
+| `RepositoryTest` | 3 | Catalogue chargé par Flyway, recherche par email, séance enregistrée avec ses séries |
+| `RepTrackApplicationTests` | 1 | L'application démarre |
+
+### Comment se lit un test MockMvc
+
+```java
+mockMvc.perform(get("/api/workouts/" + aliceWorkoutId)       // la requête
+        .header(AUTHORIZATION, bearer(bobToken)))           // avec le jeton de Bob
+    .andExpect(status().isNotFound());                      // ce qu'on attend
+```
+
+- `MockMvc` simule une requête HTTP sans démarrer de vrai serveur, mais elle traverse les **mêmes filtres de sécurité** et les mêmes contrôleurs qu'en vrai.
+- `jsonPath("$.sets[0].reps").value(10)` vérifie une valeur dans la réponse JSON (`$` = la racine).
+- Chaque test suit le schéma **préparer / agir / vérifier** (*Arrange, Act, Assert*).
+
+### Des tests indépendants
+
+Les tests d'intégration partagent la même base H2. Chacun crée donc **ses propres utilisateurs** avec un email unique (`user-<UUID>@example.com`), dans `@BeforeEach`. Un test ne dépend jamais des données d'un autre, et l'ordre d'exécution n'a pas d'importance.
+
+`IntegrationTest` est une classe de base commune : elle regroupe les annotations et des méthodes utiles comme `registerNewUser()`, `exerciseId("Tractions")` ou `createWorkout(...)`.
+
+### Les mocks (test unitaire)
+
+Dans `StatsServiceTest`, `@Mock` crée de faux repositories dont on dicte les réponses :
+
+```java
+when(workoutSetRepository.findForProgress(USER_ID, 9L)).thenReturn(sets);
+```
+
+`@InjectMocks` crée un vrai `StatsService` avec ces faux repositories. On teste ainsi **uniquement les calculs**, sans Spring ni base, en quelques millisecondes.
+
+### Vérifier que les tests servent à quelque chose
+
+Un test qui n'échoue jamais ne prouve rien. Pour vérifier `WorkoutAccessTest`, on a **cassé volontairement** le code : `findByIdAndUserId(id, userId)` remplacé par `findById(id)`. Résultat : 3 tests sur 5 échouent (`Status expected:<404> but was:<204>` : Bob avait réussi à supprimer la séance d'Alice). Le code a ensuite été restauré. C'est le principe du **test de mutation**, que des outils comme PIT automatisent.
+
+### Lancer les tests
+
+```powershell
+cd api
+.\mvnw.cmd test                              # tous les tests (pas besoin de Docker)
+.\mvnw.cmd test "-Dtest=WorkoutAccessTest"   # une seule classe
+```
+
+Les rapports détaillés sont dans `api/target/surefire-reports/`.
+
+## 13. À venir
 
 Ces parties seront remplies au fil des étapes :
-
-- Tests avec JUnit et MockMvc (étape 7)
 - Appli Expo : navigation, appels à l'API, stockage du jeton (étapes 9 à 12)
 
-## 13. Questions d'entretien
+## 14. Questions d'entretien
 
 **Pourquoi faire tourner PostgreSQL dans Docker plutôt que l'installer sur Windows ?**
 Pour trois raisons. D'abord, c'est **reproductible** : la version est écrite dans `docker-compose.yml`, et n'importe qui lance la même base avec une seule commande. Ensuite, c'est **isolé** : rien n'est installé dans Windows, et on peut tout supprimer d'un coup. Enfin, c'est **proche de la production**, où les applications tournent souvent dans des conteneurs.
@@ -566,3 +629,15 @@ La règle de la meilleure série (la plus lourde, puis le plus de répétitions,
 
 **Quelle différence entre `join fetch` et `@EntityGraph` ?**
 Les deux chargent des entités liées dans la même requête, pour éviter le N+1. `join fetch` s'écrit dans une requête JPQL. `@EntityGraph` s'ajoute sur une méthode de repository, même une requête dérivée, en listant les attributs à charger.
+
+**Quelle différence entre un test unitaire et un test d'intégration ?**
+Un test unitaire vérifie une classe seule, en remplaçant ses dépendances par des mocks : il est très rapide et cible précisément une logique. Un test d'intégration démarre l'application et vérifie que les couches fonctionnent ensemble (sécurité, contrôleur, service, base). J'ai les deux : `StatsServiceTest` pour les règles de calcul, et des tests MockMvc pour les routes.
+
+**Qu'est-ce qu'un mock ?**
+Un faux objet qui remplace une dépendance pendant un test, et dont on dicte les réponses (`when(...).thenReturn(...)`). On isole ainsi la classe testée de la base de données ou d'un service externe.
+
+**Comment avez-vous testé la sécurité ?**
+Avec des tests d'intégration MockMvc qui passent par les vrais filtres de Spring Security : requête sans jeton, jeton dont le contenu a été modifié, jeton expiré, jeton d'un autre émetteur (tous en 401). Et surtout des tests où un utilisateur essaie de lire, modifier et supprimer la séance d'un autre (404, et la séance reste intacte).
+
+**Comment savez-vous que vos tests sont utiles ?**
+J'ai cassé volontairement le contrôle d'accès, et les tests correspondants ont échoué. C'est le principe du test de mutation, que des outils comme PIT automatisent en modifiant le code de nombreuses façons.
