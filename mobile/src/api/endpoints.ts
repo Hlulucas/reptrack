@@ -4,6 +4,7 @@ import type {
   Exercise,
   ExerciseProgress,
   LoginInput,
+  PersonalRecord,
   RegisterInput,
   Summary,
   User,
@@ -35,3 +36,4 @@ export const deleteWorkout = (id: number) => api.delete<void>(`/api/workouts/${i
 export const getSummary = () => api.get<Summary>('/api/stats/summary');
 export const getExerciseProgress = (exerciseId: number) =>
   api.get<ExerciseProgress>(`/api/stats/exercises/${exerciseId}`);
+export const getPersonalRecords = () => api.get<PersonalRecord[]>('/api/stats/records');

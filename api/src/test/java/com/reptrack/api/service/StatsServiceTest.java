@@ -18,6 +18,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.reptrack.api.dto.ExerciseProgressResponse;
 import com.reptrack.api.dto.ExerciseProgressResponse.Session;
+import com.reptrack.api.dto.PersonalRecordResponse;
 import com.reptrack.api.entity.Exercise;
 import com.reptrack.api.entity.ExerciseType;
 import com.reptrack.api.entity.User;
@@ -107,6 +108,26 @@ class StatsServiceTest {
 		assertThat(progress.bestSet()).isNull();
 		assertThat(progress.sessionCount()).isZero();
 		assertThat(progress.sessions()).isEmpty();
+	}
+
+	@Test
+	void recordsKeepTheBestSetOfEachExerciseMostRecentFirst() {
+		Exercise pullUps = exercise(9L, "Tractions", ExerciseType.REPS);
+		Exercise plank = exercise(22L, "Gainage", ExerciseType.DURATION);
+		Workout first = workout("2026-11-01", repsSet(pullUps, 10, null), durationSet(plank, 90));
+		Workout second = workout("2026-11-08", repsSet(pullUps, 5, "7.5"), durationSet(plank, 60));
+		List<WorkoutSet> sets = new ArrayList<>(first.getSets());
+		sets.addAll(second.getSets());
+		when(workoutSetRepository.findAllForRecords(USER_ID)).thenReturn(sets);
+
+		List<PersonalRecordResponse> records = statsService.getPersonalRecords(USER_ID);
+
+		// Tractions : 5 rép. à +7,5 kg (le 8 nov.) battent 10 rép. au poids du corps
+		// Gainage : 90 s (le 1er nov.) battent 60 s. Le record le plus récent vient en premier.
+		assertThat(records).extracting(record -> record.exercise().name()).containsExactly("Tractions", "Gainage");
+		assertThat(records.get(0).bestSet().reps()).isEqualTo(5);
+		assertThat(records.get(0).bestSet().date()).isEqualTo(LocalDate.parse("2026-11-08"));
+		assertThat(records.get(1).bestSet().durationSeconds()).isEqualTo(90);
 	}
 
 	// ---------- Préparation des données ----------

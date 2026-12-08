@@ -112,3 +112,9 @@ export type ExerciseProgress = {
   bestSet: BestSet | null;
   sessions: ProgressSession[];
 };
+
+/** Le record (meilleure série) sur un exercice pratiqué (GET /api/stats/records). */
+export type PersonalRecord = {
+  exercise: Exercise;
+  bestSet: BestSet;
+};

@@ -80,6 +80,38 @@ class StatsControllerTest extends IntegrationTest {
 	}
 
 	@Test
+	void recordsAreEmptyForANewUser() throws Exception {
+		mockMvc.perform(get("/api/stats/records").header(AUTHORIZATION, bearer(token)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$", hasSize(0)));
+	}
+
+	@Test
+	void recordsGiveOneBestSetPerExerciseOfTheUserOnly() throws Exception {
+		createWorkout(token, """
+				{ "date": "2026-11-01", "sets": [ { "exerciseId": %d, "durationSeconds": 90 }, { "exerciseId": %d, "reps": 8 } ] }
+				""".formatted(plank, pullUps));
+		createWorkout(token, """
+				{ "date": "2026-11-08", "sets": [ { "exerciseId": %d, "reps": 6, "weightKg": 5 } ] }
+				""".formatted(pullUps));
+		// Un autre utilisateur fait des dips : ils ne doivent pas apparaître dans mes records
+		String otherToken = registerNewUser();
+		createWorkout(otherToken, """
+				{ "date": "2026-11-10", "sets": [ { "exerciseId": %d, "reps": 20 } ] }
+				""".formatted(exerciseId("Dips")));
+
+		mockMvc.perform(get("/api/stats/records").header(AUTHORIZATION, bearer(token)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$", hasSize(2)))
+				.andExpect(jsonPath("$[0].exercise.name").value("Tractions"))
+				.andExpect(jsonPath("$[0].bestSet.reps").value(6))
+				.andExpect(jsonPath("$[0].bestSet.weightKg").value(5))
+				.andExpect(jsonPath("$[0].bestSet.date").value("2026-11-08"))
+				.andExpect(jsonPath("$[1].exercise.name").value("Gainage"))
+				.andExpect(jsonPath("$[1].bestSet.durationSeconds").value(90));
+	}
+
+	@Test
 	void progressOnAnUnknownExerciseIsNotFound() throws Exception {
 		mockMvc.perform(get("/api/stats/exercises/999999").header(AUTHORIZATION, bearer(token)))
 				.andExpect(status().isNotFound());

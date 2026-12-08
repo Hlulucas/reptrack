@@ -1,5 +1,7 @@
 package com.reptrack.api.controller;
 
+import java.util.List;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -8,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.reptrack.api.dto.ExerciseProgressResponse;
+import com.reptrack.api.dto.PersonalRecordResponse;
 import com.reptrack.api.dto.SummaryResponse;
 import com.reptrack.api.service.StatsService;
 
@@ -41,5 +44,13 @@ public class StatsController {
 			description = "Meilleure série, et pour chaque séance : nombre de séries, volume (répétitions ou secondes), lest maximal.")
 	public ExerciseProgressResponse getExerciseProgress(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
 		return statsService.getExerciseProgress(Long.valueOf(jwt.getSubject()), id);
+	}
+
+	/** GET /api/stats/records : la meilleure série de chaque exercice pratiqué. */
+	@GetMapping("/records")
+	@Operation(summary = "Records personnels",
+			description = "Meilleure série de chaque exercice pratiqué, les records les plus récents d'abord.")
+	public List<PersonalRecordResponse> getPersonalRecords(@AuthenticationPrincipal Jwt jwt) {
+		return statsService.getPersonalRecords(Long.valueOf(jwt.getSubject()));
 	}
 }

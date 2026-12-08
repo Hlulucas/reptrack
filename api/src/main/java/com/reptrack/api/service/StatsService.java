@@ -5,6 +5,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,7 @@ import com.reptrack.api.dto.ExerciseProgressResponse;
 import com.reptrack.api.dto.ExerciseProgressResponse.BestSet;
 import com.reptrack.api.dto.ExerciseProgressResponse.Session;
 import com.reptrack.api.dto.ExerciseResponse;
+import com.reptrack.api.dto.PersonalRecordResponse;
 import com.reptrack.api.dto.SummaryResponse;
 import com.reptrack.api.entity.Exercise;
 import com.reptrack.api.entity.ExerciseType;
@@ -27,7 +29,7 @@ import com.reptrack.api.repository.WorkoutRepository;
 import com.reptrack.api.repository.WorkoutSetRepository;
 
 /**
- * Statistiques de l'utilisateur connecté : résumé global et progression par exercice.
+ * Statistiques de l'utilisateur connecté : résumé global, progression par exercice et records personnels.
  */
 @Service
 public class StatsService {
@@ -78,6 +80,29 @@ public class StatsService {
 				sessions.size(),
 				findBestSet(sets, exercise.getType()),
 				sessions);
+	}
+
+	/**
+	 * Le record (meilleure série) de chaque exercice pratiqué, les plus récents d'abord.
+	 * Toutes les séries sont lues en une seule requête, puis regroupées par exercice.
+	 */
+	@Transactional(readOnly = true)
+	public List<PersonalRecordResponse> getPersonalRecords(Long userId) {
+		Map<Long, List<WorkoutSet>> setsByExerciseId = new LinkedHashMap<>();
+		for (WorkoutSet set : workoutSetRepository.findAllForRecords(userId)) {
+			setsByExerciseId.computeIfAbsent(set.getExercise().getId(), id -> new ArrayList<>()).add(set);
+		}
+
+		List<PersonalRecordResponse> records = new ArrayList<>();
+		for (List<WorkoutSet> sets : setsByExerciseId.values()) {
+			Exercise exercise = sets.get(0).getExercise();
+			records.add(new PersonalRecordResponse(ExerciseResponse.from(exercise), findBestSet(sets, exercise.getType())));
+		}
+
+		// Le record le plus récent en premier ; à date égale, par ordre alphabétique
+		records.sort(Comparator.comparing((PersonalRecordResponse record) -> record.bestSet().date()).reversed()
+				.thenComparing(record -> record.exercise().name()));
+		return records;
 	}
 
 	/** Résume les séries d'une séance : nombre, volume et lest maximal. */

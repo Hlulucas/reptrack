@@ -1,20 +1,23 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, radius, spacing } from '@/theme';
+import { Icon, type IconName } from './Icon';
 
 type ButtonProps = {
   title: string;
   onPress: () => void;
   /** primary : action principale, secondary : action secondaire, danger : suppression. */
   variant?: 'primary' | 'secondary' | 'danger';
+  /** Icône facultative, affichée avant le texte. */
+  icon?: IconName;
   /** Affiche un indicateur de chargement et empêche un double appui. */
   loading?: boolean;
   disabled?: boolean;
 };
 
-export function Button({ title, onPress, variant = 'primary', loading = false, disabled = false }: ButtonProps) {
+export function Button({ title, onPress, variant = 'primary', icon, loading = false, disabled = false }: ButtonProps) {
   const isDisabled = disabled || loading;
-  const textColor = variant === 'primary' ? '#FFFFFF' : variant === 'danger' ? colors.danger : colors.primary;
+  const textColor = variant === 'primary' ? '#FFFFFF' : variant === 'danger' ? colors.danger : colors.primaryDark;
 
   return (
     <Pressable
@@ -27,7 +30,10 @@ export function Button({ title, onPress, variant = 'primary', loading = false, d
       {loading ? (
         <ActivityIndicator color={textColor} />
       ) : (
-        <Text style={[styles.text, { color: textColor }]}>{title}</Text>
+        <View style={styles.content}>
+          {icon ? <Icon name={icon} color={textColor} size={20} /> : null}
+          <Text style={[styles.text, { color: textColor }]}>{title}</Text>
+        </View>
       )}
     </Pressable>
   );
@@ -37,6 +43,7 @@ const styles = StyleSheet.create({
   base: {
     minHeight: 48,
     borderRadius: radius,
+    borderCurve: 'continuous',
     paddingHorizontal: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -52,6 +59,11 @@ const styles = StyleSheet.create({
   },
   dimmed: {
     opacity: 0.6,
+  },
+  content: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   text: {
     fontSize: 16,

@@ -5,7 +5,7 @@ import { Card } from '@/components/Card';
 import { colors, spacing } from '@/theme';
 import { formatLongDate } from '@/utils/format';
 
-/** Le résumé de l'activité (GET /api/stats/summary), en haut de la liste des séances. */
+/** Le résumé de l'activité (GET /api/stats/summary), affiché dans le profil. */
 export function SummaryCard({ summary }: { summary: Summary }) {
   return (
     <Card>
@@ -42,6 +42,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '800',
     color: colors.text,
+    fontVariant: ['tabular-nums'],
   },
   label: {
     fontSize: 13,

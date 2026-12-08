@@ -29,4 +29,17 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
 			order by w.date, w.id, s.position
 			""")
 	List<WorkoutSet> findForProgress(@Param("userId") Long userId, @Param("exerciseId") Long exerciseId);
+
+	/**
+	 * Toutes les séries de l'utilisateur, dans l'ordre chronologique, pour calculer ses records.
+	 * La séance et l'exercice de chaque série sont chargés dans la même requête.
+	 */
+	@Query("""
+			select s from WorkoutSet s
+			join fetch s.workout w
+			join fetch s.exercise
+			where w.user.id = :userId
+			order by w.date, w.id, s.position
+			""")
+	List<WorkoutSet> findAllForRecords(@Param("userId") Long userId);
 }

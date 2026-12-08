@@ -51,6 +51,25 @@ export function formatShortDate(isoDate: string): string {
   return `${date.getDate()} ${SHORT_MONTHS[date.getMonth()]}`;
 }
 
+/** "2026-12-08" → "déc." (pour le badge de date des séances) */
+export function formatShortMonth(isoDate: string): string {
+  return SHORT_MONTHS[parseIsoDate(isoDate).getMonth()];
+}
+
+/** "2026-12-08" → "mardi" ; l'année est ajoutée si ce n'est pas l'année en cours ("mardi 2025"). */
+export function formatWeekday(isoDate: string): string {
+  const date = parseIsoDate(isoDate);
+  const weekday = DAYS[date.getDay()];
+  return date.getFullYear() === new Date().getFullYear() ? weekday : `${weekday} ${date.getFullYear()}`;
+}
+
+/** 90 → "1:30", 5 → "0:05" (affichage d'un compte à rebours) */
+export function formatClock(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = String(totalSeconds % 60).padStart(2, '0');
+  return `${minutes}:${seconds}`;
+}
+
 /** 90 → "1 min 30 s", 45 → "45 s", 120 → "2 min" */
 export function formatDuration(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
