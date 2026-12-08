@@ -1,0 +1,32 @@
+# --- Secrets ---
+# Le vrai fichier .env contient les mots de passe : il ne doit jamais être versionné.
+# Seul le modèle .env.example (sans vrai secret) va dans le dépôt.
+.env
+.env.*
+!.env.example
+
+# --- Fichiers locaux de l'assistant ---
+# CLAUDE.md contient mes consignes de travail : il reste sur mon PC.
+CLAUDE.md
+.claude/settings.local.json
+
+# --- Java / Maven (api/) ---
+target/
+*.class
+*.log
+
+# --- Node / Expo (mobile/) ---
+node_modules/
+.expo/
+dist/
+npm-debug.log*
+
+# --- Éditeurs de code ---
+.idea/
+*.iml
+.vscode/
+
+# --- Système ---
+Thumbs.db
+Desktop.ini
+.DS_Store
