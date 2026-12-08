@@ -18,8 +18,9 @@ Il sert à réviser avant un entretien. Les questions qu'on peut me poser, avec 
 11. [Statistiques et progression (étape 6)](#11-statistiques-et-progression-étape-6)
 12. [Les tests (étape 7)](#12-les-tests-étape-7)
 13. [Swagger et gestion des erreurs (étape 8)](#13-swagger-et-gestion-des-erreurs-étape-8)
-14. [À venir](#14-à-venir)
-15. [Questions d'entretien](#15-questions-dentretien)
+14. [L'appli mobile : Expo et connexion à l'API (étape 9)](#14-lappli-mobile--expo-et-connexion-à-lapi-étape-9)
+15. [À venir](#15-à-venir)
+16. [Questions d'entretien](#16-questions-dentretien)
 
 ---
 
@@ -473,7 +474,7 @@ Le **JPQL** ressemble au SQL, mais il porte sur les **entités et leurs attribut
 | **Tranche** (*slice*) | `RepositoryTest` (`@DataJpaTest`) | Seulement JPA et la base H2 | Rapide |
 | **Intégration** | `AuthControllerTest`, `WorkoutControllerTest`... (`@SpringBootTest`) | Toute l'application : sécurité, contrôleurs, services, base | Plus lent |
 
-### Ce qui est testé (45 tests)
+### Ce qui est testé (47 tests)
 
 | Classe | Tests | Contenu |
 |---|---|---|
@@ -485,6 +486,7 @@ Le **JPQL** ressemble au SQL, mais il porte sur les **entités et leurs attribut
 | `StatsServiceTest` | 4 | Règles de la meilleure série (plus lourde puis plus de répétitions, égalité, durée), volume par séance |
 | `RepositoryTest` | 3 | Catalogue chargé par Flyway, recherche par email, séance enregistrée avec ses séries |
 | `RepTrackApplicationTests` | 1 | L'application démarre |
+| `CorsTest` (étape 9) | 2 | Pré-vérification CORS acceptée depuis l'appli web, refusée depuis une autre origine |
 
 ### Comment se lit un test MockMvc
 
@@ -579,12 +581,126 @@ Requête ──► Filtres de sécurité ──► DispatcherServlet ──► C
 
 **Pourquoi un message générique pour les erreurs 500 ?** La trace d'une exception révélerait des détails internes (classes, requêtes SQL, versions) utiles à un attaquant. Le client reçoit « Une erreur inattendue s'est produite », et le détail complet part dans les journaux du serveur.
 
-## 14. À venir
+## 14. L'appli mobile : Expo et connexion à l'API (étape 9)
+
+### React Native et Expo
+
+- **React Native** : on écrit des composants React (JSX, état, hooks) comme pour le web, mais au lieu de `<div>` et `<p>` on utilise `<View>`, `<Text>`, `<TextInput>`... qui deviennent de **vrais composants natifs** Android et iOS. Un seul code pour les deux systèmes.
+- **Expo** : la boîte à outils autour de React Native. Il crée le projet, lance le serveur de développement (**Metro**, qui assemble le code JavaScript), et fournit **Expo Go** : on scanne un QR code avec le téléphone et l'appli s'y lance, sans Android Studio ni Xcode.
+- **TypeScript** : du JavaScript avec des types. `npm run typecheck` (`tsc --noEmit`) vérifie tout le code sans l'exécuter : une faute de frappe dans un nom de champ est détectée avant de lancer l'appli.
+
+Le projet a été créé avec `npx create-expo-app mobile --template blank-typescript` (SDK Expo 58), le modèle le plus léger.
+
+### Les dépendances, et pourquoi chacune
+
+Elles ont été ajoutées avec `npx expo install`, qui choisit les versions compatibles avec le SDK Expo (contrairement à `npm install` qui prendrait la dernière version).
+
+| Paquet | Rôle |
+|---|---|
+| `expo`, `react`, `react-native` | Le socle (installés par le modèle) |
+| `expo-router` | La navigation : chaque fichier de `src/app/` est un écran |
+| `react-native-screens`, `react-native-safe-area-context`, `expo-linking`, `expo-constants` | Dépendances obligatoires d'expo-router (écrans natifs, encoche du téléphone, liens) |
+| `expo-secure-store` | Stockage **chiffré** du jeton JWT sur le téléphone |
+| `expo-status-bar` | Couleur de la barre d'état (installé par le modèle) |
+| `react-dom`, `react-native-web` | Faire tourner l'appli dans un navigateur, pour développer et faire les captures d'écran |
+
+Pas de bibliothèque HTTP (axios) ni de gestion d'état (Redux) : `fetch` et le contexte React suffisent pour une appli de cette taille.
+
+### Organisation du dossier `mobile/`
+
+```
+mobile/
+├── app.json              configuration Expo : nom, icône, schéma d'URL reptrack://
+├── .env.example          modèle pour EXPO_PUBLIC_API_URL (le vrai .env est ignoré par Git)
+└── src/
+    ├── app/              les écrans : un fichier = une route (expo-router)
+    │   └── _layout.tsx   la navigation et la protection des écrans
+    ├── api/              tout ce qui parle à l'API
+    │   ├── client.ts     fetch, ajout du jeton, délai maximal, erreurs
+    │   ├── endpoints.ts  une fonction par route de l'API
+    │   ├── types.ts      les types du JSON (miroir des DTO Java)
+    │   └── ApiError.ts   l'erreur levée quand un appel échoue
+    ├── auth/             la session : AuthContext.tsx et tokenStorage.ts
+    ├── components/       composants réutilisables
+    └── theme.ts          couleurs et espacements
+```
+
+Comme dans l'API, chaque couche a un rôle : un écran appelle `getWorkouts()` (endpoints), qui appelle `api.get(...)` (client), qui appelle `fetch`. Un écran ne connaît ni les URL ni les en-têtes.
+
+### L'adresse de l'API : `EXPO_PUBLIC_API_URL`
+
+- Sur le téléphone, `localhost` désigne **le téléphone lui-même**, pas le PC. L'appli utilise donc l'**adresse IP locale du PC** (`ipconfig`, ligne « Adresse IPv4 », par exemple `http://192.168.1.10:8080`). Le téléphone et le PC doivent être sur le même Wi-Fi, et le pare-feu Windows doit autoriser Java sur les réseaux privés.
+- L'adresse est dans `mobile/.env` (ignoré par Git), avec un modèle `mobile/.env.example` versionné.
+- Expo remplace `process.env.EXPO_PUBLIC_...` par sa valeur **au moment de construire l'appli**. Cette valeur se retrouve donc en clair dans l'appli : une variable `EXPO_PUBLIC_` ne doit **jamais contenir de secret**. La clé JWT reste uniquement sur le serveur.
+
+### Le client HTTP (`src/api/client.ts`)
+
+La fonction `request()` fait, dans l'ordre :
+
+1. ajoute les en-têtes `Content-Type: application/json` et `Authorization: Bearer <jeton>` si l'utilisateur est connecté ;
+2. lance `fetch` avec un **délai maximal de 10 secondes** (`AbortController`) : sans lui, une mauvaise adresse IP laisserait l'écran charger très longtemps ;
+3. si le serveur ne répond pas du tout, lève une `ApiError` avec le statut 0 et un message qui explique quoi vérifier ;
+4. si la réponse est une erreur, lit le JSON ProblemDetail de l'API et lève une `ApiError` avec son `detail` (déjà rédigé en français) et ses `errors` par champ ;
+5. si l'API répond **401 alors qu'un jeton était envoyé**, le jeton a expiré : le client prévient `AuthContext`, qui déconnecte l'utilisateur.
+
+### La session : `AuthContext` et `tokenStorage`
+
+Un **contexte React** est un état partagé par toute l'appli : n'importe quel écran y accède avec le hook `useAuth()`, sans le recevoir en paramètre.
+
+| Moment | Ce qui se passe |
+|---|---|
+| Lancement de l'appli | `isRestoring` vaut `true` (indicateur de chargement). On relit le jeton enregistré et on appelle `GET /api/me` : si l'API l'accepte, l'utilisateur est connecté ; si elle répond 401, le jeton est effacé. |
+| Connexion / inscription | Appel à l'API, puis le jeton est enregistré (`saveToken`) et l'utilisateur gardé dans l'état. |
+| Déconnexion | Le jeton est effacé et `user` repasse à `null` : la navigation affiche aussitôt l'écran de connexion. |
+
+**Où est stocké le jeton ?** Avec `expo-secure-store`, qui chiffre les données dans le coffre-fort du système : **Keychain** sur iOS, **Keystore** sur Android. `AsyncStorage`, l'autre solution courante, n'est pas chiffré. Dans un navigateur, SecureStore n'existe pas : `tokenStorage.ts` se rabat sur `localStorage`, ce qui est acceptable parce que le mode web ne sert qu'à développer.
+
+**Limite connue du JWT sans état** : se déconnecter efface le jeton du téléphone, mais un jeton copié ailleurs resterait valable jusqu'à son expiration (7 jours). Pour aller plus loin : des jetons courts (15 minutes) avec un *refresh token*, ou une liste de jetons révoqués côté serveur.
+
+### La navigation : expo-router et `Stack.Protected`
+
+- Les routes sont déduites des fichiers : `src/app/login.tsx` → `/login`, `src/app/index.tsx` → `/`.
+- `_layout.tsx` entoure toute l'appli avec `<AuthProvider>` et déclare une **pile d'écrans** (`Stack`) : chaque écran ouvert s'empile sur le précédent, avec un bouton retour.
+- `<Stack.Protected guard={isSignedIn}>` rend ses écrans inaccessibles quand `guard` est faux : expo-router affiche alors le premier écran autorisé. Connecté, on arrive sur les séances ; déconnecté, sur `/login`. Il n'y a pas de redirection à écrire à la main.
+- Attention : un écran qui n'est déclaré dans **aucun** groupe protégé reste accessible. Chaque écran privé doit donc être listé dans le groupe `guard={isSignedIn}`.
+- Cette protection n'est que du **confort d'affichage**. La vraie sécurité est dans l'API, qui vérifie le jeton à chaque requête : même en forçant l'affichage d'un écran, on n'obtiendrait aucune donnée sans jeton valide.
+
+### CORS : autoriser l'appli web à appeler l'API
+
+Un navigateur applique la **politique de même origine** : une page ne peut pas lire la réponse d'un autre site (une origine = protocole + domaine + **port**). L'appli lancée dans le navigateur est sur `http://localhost:8081` et l'API sur `http://localhost:8080` : ce sont deux origines différentes.
+
+**CORS** (*Cross-Origin Resource Sharing*) permet à l'API de dire quelles origines elle accepte. Avant un appel avec l'en-tête `Authorization`, le navigateur envoie une requête **`OPTIONS` de pré-vérification** (*preflight*) ; l'API répond avec `Access-Control-Allow-Origin` si l'origine est autorisée.
+
+- La liste des origines est dans `reptrack.cors.allowed-origins` (variable `CORS_ALLOWED_ORIGINS`, par défaut `http://localhost:8081`), et pas `*` : seuls les sites prévus peuvent appeler l'API depuis un navigateur.
+- Sur téléphone, il n'y a pas de navigateur : CORS ne s'applique pas.
+- `CorsTest` (2 tests) vérifie qu'une pré-vérification depuis `localhost:8081` est acceptée et qu'une autre origine est refusée (403). L'API compte maintenant **47 tests**.
+
+### Lancer l'appli
+
+```powershell
+# Prérequis : la base (docker compose up -d) et l'API (.\mvnw.cmd spring-boot:run) sont lancées
+cd mobile
+npm install
+Copy-Item .env.example .env   # puis y mettre l'IP du PC
+npx expo start                # QR code à scanner avec Expo Go ; touche w = navigateur
+npm run typecheck             # vérification TypeScript
+```
+
+### Comment l'étape a été vérifiée
+
+- `npm run typecheck` : aucune erreur de type ;
+- `npx expo-doctor` : 20 vérifications sur 20 (versions compatibles, configuration) ;
+- `npx expo export --platform android` : l'appli se compile pour Android ;
+- dans le navigateur, avec l'API lancée : sans jeton, redirection vers `/login` ; avec un jeton valide, la session est restaurée par `GET /api/me` ; avec un jeton invalide, il est effacé et on revient à `/login` ; la déconnexion efface le jeton.
+
+## 15. À venir
 
 Ces parties seront remplies au fil des étapes :
-- Appli Expo : navigation, appels à l'API, stockage du jeton (étapes 9 à 12)
+- Écrans de connexion et d'inscription (étape 10)
+- Écrans des séances (étape 11)
+- Écran de progression (étape 12)
 
-## 15. Questions d'entretien
+## 16. Questions d'entretien
 
 **Pourquoi faire tourner PostgreSQL dans Docker plutôt que l'installer sur Windows ?**
 Pour trois raisons. D'abord, c'est **reproductible** : la version est écrite dans `docker-compose.yml`, et n'importe qui lance la même base avec une seule commande. Ensuite, c'est **isolé** : rien n'est installé dans Windows, et on peut tout supprimer d'un coup. Enfin, c'est **proche de la production**, où les applications tournent souvent dans des conteneurs.
@@ -708,3 +824,36 @@ Parce que les filtres de Spring Security s'exécutent avant Spring MVC. Une requ
 
 **Pourquoi ne pas renvoyer le message de l'exception en cas d'erreur 500 ?**
 Il pourrait révéler des détails internes : noms de classes, requêtes SQL, versions des bibliothèques. Le client reçoit un message générique, et le détail est écrit dans les journaux du serveur pour le développeur.
+
+**Pourquoi React Native avec Expo plutôt qu'une appli native en Kotlin ou Swift ?**
+Un seul code TypeScript pour Android et iOS, et je réutilise ce que je connais de React. Expo simplifie le développement : on teste sur son téléphone avec Expo Go, sans Android Studio. Pour une appli qui affiche des formulaires et des listes, les performances sont largement suffisantes.
+
+**Pourquoi l'appli ne peut-elle pas appeler `http://localhost:8080` ?**
+Sur le téléphone, `localhost` désigne le téléphone lui-même. L'appli utilise l'adresse IP locale du PC, qui est sur le même réseau Wi-Fi. Cette adresse est dans la variable `EXPO_PUBLIC_API_URL`, pour ne pas l'écrire dans le code.
+
+**Une variable `EXPO_PUBLIC_` peut-elle contenir une clé secrète ?**
+Non. Sa valeur est intégrée dans le code de l'appli au moment de la construction, donc n'importe qui peut la lire en décompilant l'appli. Une appli mobile ne peut garder aucun secret : la clé JWT reste uniquement sur le serveur.
+
+**Où stockez-vous le jeton JWT sur le téléphone ?**
+Avec `expo-secure-store`, qui le chiffre dans le Keychain (iOS) ou le Keystore (Android). AsyncStorage n'est pas chiffré, et une simple variable serait perdue à chaque fermeture de l'appli.
+
+**Que se passe-t-il quand le jeton expire ?**
+L'API répond 401. Le client HTTP le détecte (un jeton était envoyé) et prévient le contexte d'authentification, qui efface le jeton et remet l'utilisateur à `null`. La navigation affiche alors l'écran de connexion. Au lancement de l'appli, `GET /api/me` vérifie aussi que le jeton enregistré est encore valable.
+
+**Comment fonctionne la déconnexion avec un JWT ?**
+Le serveur ne garde pas de session : se déconnecter consiste à effacer le jeton du téléphone. Un jeton volé resterait valable jusqu'à son expiration. Pour réduire ce risque, on utilise des jetons courts avec un *refresh token*, ou une liste de jetons révoqués.
+
+**Qu'est-ce qu'un contexte React et pourquoi l'utiliser ?**
+C'est un état partagé par tous les composants qui sont à l'intérieur de son *Provider*. L'utilisateur connecté est utile à presque tous les écrans : avec `useAuth()`, chacun y accède directement, sans le passer en paramètre d'écran en écran.
+
+**Masquer les écrans privés suffit-il à protéger les données ?**
+Non, c'est seulement du confort. La sécurité est assurée par l'API : chaque requête doit porter un jeton valide, et une séance n'est renvoyée qu'à son propriétaire. Le code d'une appli mobile peut être modifié par un utilisateur, on ne lui fait donc jamais confiance.
+
+**Pourquoi `fetch` et pas axios ?**
+`fetch` est intégré à React Native. Ce dont j'avais besoin (en-tête du jeton, délai maximal, lecture des erreurs) tient en une soixantaine de lignes dans `client.ts`. Ajouter axios ferait une dépendance de plus à maintenir et à expliquer.
+
+**Qu'est-ce que CORS, et pourquoi l'avez-vous configuré ?**
+Les navigateurs empêchent une page de lire les réponses d'une autre origine (protocole, domaine et port). L'appli lancée dans un navigateur (port 8081) appelle l'API (port 8080) : l'API doit donc l'autoriser explicitement. J'autorise une liste précise d'origines plutôt que `*`. Sur téléphone, CORS ne s'applique pas, car il n'y a pas de navigateur.
+
+**CORS protège-t-il l'API contre les attaques ?**
+Non. CORS est une règle appliquée par les navigateurs pour protéger leurs utilisateurs. Un script ou `curl` peut appeler l'API sans tenir compte de CORS. La protection de l'API, c'est l'authentification JWT et les contrôles d'accès.

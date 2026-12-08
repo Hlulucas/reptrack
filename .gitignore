@@ -8,7 +8,7 @@
 # --- Fichiers locaux de l'assistant ---
 # CLAUDE.md contient mes consignes de travail : il reste sur mon PC.
 CLAUDE.md
-.claude/settings.local.json
+.claude/
 
 # --- Java / Maven (api/) ---
 target/

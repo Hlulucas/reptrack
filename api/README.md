@@ -22,6 +22,7 @@ cp .env.example .env              # PowerShell : Copy-Item .env.example .env
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Base PostgreSQL (lus par Docker Compose et par l'API) | — |
 | `JWT_SECRET` | Clé de signature des jetons, **au moins 32 caractères** aléatoires | — |
 | `DB_HOST`, `DB_PORT` | Adresse de PostgreSQL | `localhost`, `5432` |
+| `CORS_ALLOWED_ORIGINS` | Sites web autorisés à appeler l'API depuis un navigateur (séparés par des virgules) | `http://localhost:8081` (appli Expo en mode web) |
 
 Pour générer une clé :
 
@@ -120,7 +121,7 @@ Toutes les erreurs ont le même format JSON, **ProblemDetail** (RFC 9457) :
 ./mvnw test                       # Windows : .\mvnw.cmd test
 ```
 
-45 tests (JUnit 5, MockMvc, Mockito) sur une base **H2** en mémoire : Docker n'est pas nécessaire. Ils couvrent l'authentification (y compris les jetons modifiés, expirés ou d'un autre émetteur), le CRUD des séances, la validation, les statistiques, les erreurs, et surtout l'**interdiction d'accéder aux séances d'un autre utilisateur**.
+47 tests (JUnit 5, MockMvc, Mockito) sur une base **H2** en mémoire : Docker n'est pas nécessaire. Ils couvrent l'authentification (y compris les jetons modifiés, expirés ou d'un autre émetteur), le CRUD des séances, la validation, les statistiques, les erreurs, CORS, et surtout l'**interdiction d'accéder aux séances d'un autre utilisateur**.
 
 ## Organisation du code
 
@@ -132,7 +133,7 @@ src/main/java/com/reptrack/api
 ├── entity       entités JPA (User, Exercise, Workout, WorkoutSet)
 ├── dto          objets JSON en entrée et en sortie (records Java)
 ├── exception    erreurs métier et GlobalExceptionHandler
-└── config       sécurité, JWT, OpenAPI
+└── config       sécurité, JWT, CORS, OpenAPI
 src/main/resources/db/migration   migrations Flyway (V1 : tables, V2 : catalogue)
 ```
 
@@ -140,4 +141,5 @@ src/main/resources/db/migration   migrations Flyway (V1 : tables, V2 : catalogue
 
 - Fournir `POSTGRES_*` et `JWT_SECRET` par variables d'environnement.
 - Désactiver la documentation publique : `springdoc.api-docs.enabled=false` et `springdoc.swagger-ui.enabled=false`.
+- Limiter `CORS_ALLOWED_ORIGINS` aux sites qui doivent vraiment appeler l'API.
 - Servir l'API en HTTPS (derrière un reverse proxy), le jeton circulant dans chaque requête.

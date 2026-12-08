@@ -43,7 +43,7 @@ reptrack/
 ├── docker-compose.yml   base PostgreSQL pour le développement
 ├── .env.example         modèle des variables d'environnement
 ├── api/                 API REST Spring Boot (voir api/README.md)
-└── mobile/              application Expo (à venir)
+└── mobile/              application Expo (React Native)
 ```
 
 ## Lancer le projet en local
@@ -81,7 +81,16 @@ L'API répond sur http://localhost:8080, et sa documentation interactive (Swagge
 
 ### 3. Application mobile
 
-Les instructions seront ajoutées avec l'application.
+Copier le modèle de configuration et y mettre l'adresse IP locale du PC (commande `ipconfig`, ligne « Adresse IPv4 ») :
+
+```bash
+cd mobile
+npm install
+cp .env.example .env              # PowerShell : Copy-Item .env.example .env
+npx expo start
+```
+
+Scanner le QR code avec **Expo Go** : le téléphone doit être sur le même réseau Wi-Fi que le PC (au premier lancement de l'API, autoriser Java dans le pare-feu Windows pour les réseaux privés). La touche `w` ouvre aussi l'appli dans un navigateur.
 
 ## Points techniques
 
@@ -89,7 +98,7 @@ Les instructions seront ajoutées avec l'application.
 - **Contrôle d'accès** : chaque utilisateur n'accède qu'à ses séances, ce que vérifient des tests dédiés
 - **Base de données** : schéma versionné avec Flyway, contraintes SQL, chargement sans problème N+1 (`@EntityGraph`)
 - **Erreurs** : réponses JSON homogènes au format ProblemDetail (RFC 9457)
-- **Tests** : 45 tests automatiques (JUnit 5, MockMvc, Mockito)
+- **Tests** : 47 tests automatiques (JUnit 5, MockMvc, Mockito)
 
 ## Avancement
 
