@@ -882,7 +882,7 @@ Ce qu'on pourrait ajouter, et qu'il faut savoir citer en entretien :
 
 ### Reste à faire
 
-- Publication sur GitHub (dépôt public `reptrack`)
+- ~~Publication sur GitHub~~ : fait, [github.com/Hlulucas/reptrack](https://github.com/Hlulucas/reptrack) (voir la partie 21)
 - Ajout au portfolio (étape 14)
 
 ## 19. Recentrage sur la callisthénie, onglets et records
@@ -1025,6 +1025,26 @@ Décision : ne rien forcer, et mettre à jour quand Expo publiera une version co
 - `expo-doctor` : 20/20 ;
 - export Android : réussi ;
 - l'appli web relancée après la mise à jour des paquets : écrans, icônes et minuteur fonctionnent.
+
+### Publication sur GitHub
+
+Le dépôt public est [github.com/Hlulucas/reptrack](https://github.com/Hlulucas/reptrack).
+
+**Avant d'envoyer**, une fois public, tout l'historique est lisible par tout le monde (et une copie peut être faite tout de suite) :
+- `git ls-files | grep .env` : seuls les fichiers d'exemple (`.env.example`) sont suivis ; les vrais `.env` sont dans `.gitignore` ;
+- `git grep 192.168.` : seule l'adresse d'exemple `192.168.1.10` apparaît, pas l'adresse réelle du PC ;
+- `git check-ignore CLAUDE.md` : le fichier reste local ;
+- les données des captures viennent d'un compte de démonstration fictif.
+
+**Les commandes** :
+
+```bash
+# Le dépôt vide a été créé sur github.com/new (public, sans README pour éviter un conflit)
+git remote add origin https://github.com/Hlulucas/reptrack.git   # « origin » = nom de l'adresse distante
+git push -u origin main   # -u : la branche locale main suit désormais origin/main
+```
+
+**Après l'envoi** : `git ls-remote origin` donne le même dernier commit que `git log -1` ; sur GitHub, le README s'affiche avec ses captures, et la liste des fichiers ne contient ni `.env`, ni `CLAUDE.md`, ni `target/` ou `node_modules/` (exclus par `.gitignore`).
 
 ## 22. Questions d'entretien
 
@@ -1267,3 +1287,6 @@ Je lis le rapport : quel paquet, par qui il est utilisé, et si la faille est ex
 
 **Qu'est-ce qu'une « peer dependency » ?**
 Une dépendance dont une bibliothèque a besoin, mais qu'elle demande au projet d'installer lui-même, pour qu'il n'y en ait qu'un exemplaire partagé. `@expo/vector-icons` a besoin d'`expo-font` : `expo-doctor` m'a signalé qu'il manquait. Dans Expo Go il était déjà là, mais un vrai build aurait pu planter.
+
+**Comment vous êtes-vous assuré de ne publier aucun secret ?**
+Les secrets (clé JWT, mot de passe de la base) ne sont jamais dans le code : ils sont lus dans des variables d'environnement, et les fichiers `.env` sont ignorés par Git ; seuls des `.env.example` sans vraies valeurs sont versionnés. Avant de publier, j'ai vérifié la liste des fichiers suivis (`git ls-files`) et cherché dans tout le dépôt les valeurs qui ne devaient pas y être (`git grep`). Si un secret partait quand même, il faudrait le changer tout de suite : le supprimer dans un nouveau commit ne suffit pas, il reste dans l'historique.
