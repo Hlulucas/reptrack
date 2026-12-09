@@ -4,10 +4,12 @@ Application **Expo (React Native)** en TypeScript qui utilise l'[API RepTrack](.
 
 <p>
   <img src="../docs/screenshots/01-connexion.jpg" width="180" alt="Écran de connexion">
-  <img src="../docs/screenshots/02-seances.jpg" width="180" alt="Liste des séances avec le résumé">
-  <img src="../docs/screenshots/03-seance.jpg" width="180" alt="Détail d'une séance">
-  <img src="../docs/screenshots/04-modifier-seance.jpg" width="180" alt="Formulaire de modification d'une séance">
-  <img src="../docs/screenshots/05-progression.jpg" width="180" alt="Progression sur les tractions">
+  <img src="../docs/screenshots/02-seances.jpg" width="180" alt="Accueil : semaines d'affilée, jours de la semaine et records récents">
+  <img src="../docs/screenshots/03-seance.jpg" width="180" alt="Détail d'une séance : tractions lestées, front lever groupé et L-sit">
+  <br>
+  <img src="../docs/screenshots/04-exercices.jpg" width="180" alt="Choix d'un exercice, classé par catégorie : ici les figures">
+  <img src="../docs/screenshots/05-records.jpg" width="180" alt="Onglet Progression avec le record de chaque exercice pratiqué">
+  <img src="../docs/screenshots/06-progression.jpg" width="180" alt="Progression sur le front lever groupé">
 </p>
 
 ## Écrans
@@ -16,15 +18,15 @@ Application **Expo (React Native)** en TypeScript qui utilise l'[API RepTrack](.
 |---|---|
 | `login` | connexion |
 | `register` | création de compte |
-| `index` | mes séances, avec le résumé (séances de la semaine, total, dernière séance) |
+| `(tabs)/index` | onglet Séances : semaines d'affilée, jours de la semaine, records récents, historique |
 | `workouts/new` | nouvelle séance : date, notes, séries |
 | `workouts/[id]` | détail d'une séance, suppression |
 | `workouts/[id]/edit` | modification d'une séance |
-| `progress` | choix d'un exercice (ceux déjà pratiqués en premier) |
+| `(tabs)/progress` | onglet Progression : choix d'un exercice, avec mon record sur ceux déjà pratiqués |
 | `progress/[exerciseId]` | meilleure série, graphique par séance et historique |
-| `profile` | profil et déconnexion |
+| `(tabs)/profile` | onglet Profil : initiales, résumé de l'activité, déconnexion |
 
-Les écrans de séances ne sont accessibles qu'une fois connecté (`Stack.Protected` dans `src/app/_layout.tsx`).
+Le dossier `(tabs)` regroupe les trois onglets (les parenthèses n'apparaissent pas dans l'URL) ; les autres écrans s'ouvrent par-dessus. Ils ne sont accessibles qu'une fois connecté (`Stack.Protected` dans `src/app/_layout.tsx`).
 
 ## Lancer l'appli
 
@@ -66,7 +68,8 @@ src/
 | `react-native-screens`, `react-native-safe-area-context`, `expo-linking`, `expo-constants` | dépendances requises par expo-router |
 | `expo-secure-store` | stockage chiffré du jeton JWT sur le téléphone |
 | `expo-status-bar` | couleur de la barre d'état |
+| `@expo/vector-icons` | icônes Material Icons (onglets, boutons, records), toutes affichées par le composant `Icon` |
 | `react-dom`, `react-native-web` | version navigateur, utilisée pour le développement et les tests manuels |
 | `typescript`, `@types/react` | vérification des types (développement) |
 
-Pas de bibliothèque de graphiques ni de gestion d'état : le graphique de progression est fait avec de simples `View`, et l'état partagé (utilisateur connecté) passe par un contexte React.
+Pas de bibliothèque de graphiques, de composants ni de gestion d'état : le graphique de progression est fait avec de simples `View`, et l'état partagé (utilisateur connecté) passe par un contexte React.

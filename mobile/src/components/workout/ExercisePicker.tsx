@@ -20,13 +20,13 @@ type ExercisePickerProps = {
 
 /**
  * Fenêtre plein écran (Modal) pour choisir un exercice du catalogue,
- * avec une recherche et un classement par groupe musculaire.
+ * avec une recherche et un classement par catégorie (poussée, tirage, jambes, gainage, figures).
  */
 export function ExercisePicker({ visible, exercises, error, onRetry, onSelect, onClose }: ExercisePickerProps) {
   const [search, setSearch] = useState('');
 
   // useMemo : on ne refait le filtrage et le regroupement que si le catalogue ou la recherche changent.
-  const sections = useMemo(() => groupByMuscle(filterExercises(exercises ?? [], search)), [exercises, search]);
+  const sections = useMemo(() => groupByCategory(filterExercises(exercises ?? [], search)), [exercises, search]);
 
   function select(exercise: Exercise) {
     setSearch('');
@@ -49,7 +49,7 @@ export function ExercisePicker({ visible, exercises, error, onRetry, onSelect, o
             style={styles.search}
             value={search}
             onChangeText={setSearch}
-            placeholder="Rechercher (pompes, tractions...)"
+            placeholder="Rechercher (tractions, front lever...)"
             placeholderTextColor={colors.muted}
             autoCorrect={false}
           />
@@ -86,7 +86,7 @@ export function ExercisePicker({ visible, exercises, error, onRetry, onSelect, o
   );
 }
 
-/** Minuscules et sans accents : « Développé » et « developpe » doivent se trouver. */
+/** Minuscules et sans accents : « Équilibre » et « equilibre » doivent se trouver. */
 function simplify(text: string): string {
   return text
     .toLowerCase()
@@ -104,20 +104,29 @@ function filterExercises(exercises: Exercise[], search: string): Exercise[] {
     return exercises;
   }
   return exercises.filter(
-    (exercise) => simplify(exercise.name).includes(query) || simplify(exercise.muscleGroup).includes(query),
+    (exercise) => simplify(exercise.name).includes(query) || simplify(exercise.category).includes(query),
   );
 }
 
-/** Regroupe les exercices par groupe musculaire, au format attendu par SectionList. */
-function groupByMuscle(exercises: Exercise[]): { title: string; data: Exercise[] }[] {
+/** L'ordre des catégories dans la liste : celui d'une séance type de callisthénie. */
+const CATEGORY_ORDER = ['Poussée', 'Tirage', 'Jambes', 'Gainage', 'Figures'];
+
+/** Position d'une catégorie dans CATEGORY_ORDER ; une catégorie inconnue passe à la fin. */
+function categoryRank(category: string): number {
+  const index = CATEGORY_ORDER.indexOf(category);
+  return index === -1 ? CATEGORY_ORDER.length : index;
+}
+
+/** Regroupe les exercices par catégorie, au format attendu par SectionList. */
+function groupByCategory(exercises: Exercise[]): { title: string; data: Exercise[] }[] {
   const groups = new Map<string, Exercise[]>();
   for (const exercise of exercises) {
-    const group = groups.get(exercise.muscleGroup) ?? [];
+    const group = groups.get(exercise.category) ?? [];
     group.push(exercise);
-    groups.set(exercise.muscleGroup, group);
+    groups.set(exercise.category, group);
   }
   return [...groups.entries()]
-    .sort(([a], [b]) => a.localeCompare(b, 'fr'))
+    .sort(([a], [b]) => categoryRank(a) - categoryRank(b) || a.localeCompare(b, 'fr'))
     .map(([title, data]) => ({ title, data }));
 }
 

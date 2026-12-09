@@ -38,8 +38,9 @@ class WorkoutControllerTest extends IntegrationTest {
 	void exerciseCatalogIsAvailableToConnectedUsers() throws Exception {
 		mockMvc.perform(get("/api/exercises").header(AUTHORIZATION, bearer(token)))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$", hasSize(27)))
-				.andExpect(jsonPath("$[?(@.name == 'Gainage')].type").value(contains("DURATION")));
+				.andExpect(jsonPath("$", hasSize(38)))
+				.andExpect(jsonPath("$[?(@.name == 'Gainage')].type").value(contains("DURATION")))
+				.andExpect(jsonPath("$[?(@.name == 'Front lever')].category").value(contains("Figures")));
 	}
 
 	@Test

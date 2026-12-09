@@ -44,8 +44,13 @@ class RepositoryTest {
 	void catalogIsLoadedByFlyway() {
 		List<Exercise> exercises = exerciseRepository.findAllByOrderByNameAsc();
 
-		assertThat(exercises).hasSize(27);
-		assertThat(exercises).extracting(Exercise::getName).contains("Pompes", "Tractions", "Gainage");
+		// V2 crée 27 exercices ; V3 en retire 6 (musculation) et en ajoute 17 (callisthénie)
+		assertThat(exercises).hasSize(38);
+		assertThat(exercises).extracting(Exercise::getName)
+				.contains("Pompes", "Tractions", "Gainage", "Front lever")
+				.doesNotContain("Développé couché", "Squat barre");
+		assertThat(exercises).extracting(Exercise::getCategory)
+				.containsOnly("Poussée", "Tirage", "Jambes", "Gainage", "Figures");
 		Exercise plank = exercises.stream().filter(e -> e.getName().equals("Gainage")).findFirst().orElseThrow();
 		assertThat(plank.getType()).isEqualTo(ExerciseType.DURATION);
 	}

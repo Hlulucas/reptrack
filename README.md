@@ -1,24 +1,27 @@
 # RepTrack
 
-Application de suivi de séances de **callisthénie et de musculation** : une API REST en **Java Spring Boot** et une application mobile en **React Native (Expo)** qui l'utilise.
+Application de suivi de séances de **callisthénie** (entraînement au poids du corps : tractions, dips, front lever, équilibre…) : une API REST en **Java Spring Boot** et une application mobile en **React Native (Expo)** qui l'utilise.
 
 <p>
   <img src="docs/screenshots/01-connexion.jpg" width="180" alt="Écran de connexion">
-  <img src="docs/screenshots/02-seances.jpg" width="180" alt="Liste des séances avec le résumé de la semaine">
-  <img src="docs/screenshots/03-seance.jpg" width="180" alt="Détail d'une séance">
-  <img src="docs/screenshots/04-modifier-seance.jpg" width="180" alt="Formulaire de modification d'une séance">
-  <img src="docs/screenshots/05-progression.jpg" width="180" alt="Progression sur les tractions">
+  <img src="docs/screenshots/02-seances.jpg" width="180" alt="Accueil : semaines d'affilée, jours de la semaine et records récents">
+  <img src="docs/screenshots/03-seance.jpg" width="180" alt="Détail d'une séance : tractions lestées, front lever groupé et L-sit">
+  <br>
+  <img src="docs/screenshots/04-exercices.jpg" width="180" alt="Choix d'un exercice, classé par catégorie : ici les figures">
+  <img src="docs/screenshots/05-records.jpg" width="180" alt="Onglet Progression avec le record de chaque exercice pratiqué">
+  <img src="docs/screenshots/06-progression.jpg" width="180" alt="Progression sur le front lever groupé">
 </p>
 
-*Connexion, liste des séances avec le résumé, détail d'une séance, modification, progression sur un exercice (données de démonstration).*
+*Connexion, accueil (régularité et records récents), détail d'une séance, choix d'un exercice par catégorie, records, progression sur une figure (compte de démonstration fictif).*
 
 ## Fonctionnalités
 
 - Inscription et connexion (authentification par jeton JWT)
-- Catalogue d'exercices : pompes, tractions, dips, squats, gainage…
+- Catalogue de 38 exercices de callisthénie en 5 catégories : poussée, tirage, jambes, gainage et **figures** (front lever, planche, drapeau, équilibre…), avec leurs étapes de progression
 - Création d'une séance : date, notes et séries (exercice, répétitions, lest en kg ou durée en secondes)
 - Consultation, modification et suppression de ses séances
-- Progression par exercice (meilleure série, volume par séance) et résumé (séances de la semaine, total)
+- Progression par exercice (meilleure série, volume par séance) et **records personnels**
+- Régularité : semaines d'affilée avec au moins une séance et jours d'entraînement de la semaine
 - Chaque utilisateur n'a accès qu'à ses propres séances
 
 ## Stack technique
@@ -29,7 +32,7 @@ Application de suivi de séances de **callisthénie et de musculation** : une AP
 | Base de données | PostgreSQL 18 (Docker), migrations Flyway |
 | Documentation | Swagger / OpenAPI (springdoc-openapi) |
 | Tests | JUnit 5, MockMvc, H2 |
-| Mobile | Expo (React Native), TypeScript, expo-router, expo-secure-store |
+| Mobile | Expo (React Native), TypeScript, expo-router, expo-secure-store, @expo/vector-icons |
 
 ## Architecture
 
@@ -105,9 +108,9 @@ Scanner le QR code avec **Expo Go** : le téléphone doit être sur le même ré
 
 - **Sécurité** : jetons JWT signés (HS256) vérifiés par Spring Security, mots de passe hachés avec BCrypt, aucun secret dans le dépôt
 - **Contrôle d'accès** : chaque utilisateur n'accède qu'à ses séances, ce que vérifient des tests dédiés
-- **Base de données** : schéma versionné avec Flyway, contraintes SQL, chargement sans problème N+1 (`@EntityGraph`)
+- **Base de données** : schéma versionné avec Flyway (le recentrage sur la callisthénie est une migration V3), contraintes SQL, chargement sans problème N+1 (`@EntityGraph`)
 - **Erreurs** : réponses JSON homogènes au format ProblemDetail (RFC 9457)
-- **Tests** : 47 tests automatiques (JUnit 5, MockMvc, Mockito)
+- **Tests** : 50 tests automatiques (JUnit 5, MockMvc, Mockito)
 - **Mobile** : navigation par fichiers (expo-router) avec écrans protégés, jeton stocké chiffré (expo-secure-store) et session restaurée au démarrage, déconnexion automatique si le jeton expire, erreurs de l'API affichées sous les champs concernés
 - **Peu de dépendances** : client HTTP avec `fetch`, graphique de progression fait avec de simples vues, aucune bibliothèque d'état ou de graphiques
 

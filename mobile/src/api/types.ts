@@ -34,7 +34,8 @@ export type ExerciseType = 'REPS' | 'DURATION';
 export type Exercise = {
   id: number;
   name: string;
-  muscleGroup: string;
+  /** Famille de mouvements : Poussée, Tirage, Jambes, Gainage ou Figures. */
+  category: string;
   type: ExerciseType;
 };
 

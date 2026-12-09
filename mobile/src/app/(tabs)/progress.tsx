@@ -60,7 +60,7 @@ export default function ProgressScreen() {
           <View style={styles.itemText}>
             <Text style={styles.itemName}>{item.exercise.name}</Text>
             <Text style={styles.itemDetail}>
-              {item.record ? plural(item.sessionCount, 'séance') : item.exercise.muscleGroup}
+              {item.record ? plural(item.sessionCount, 'séance') : item.exercise.category}
             </Text>
           </View>
           {item.record ? (

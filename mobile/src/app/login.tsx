@@ -50,7 +50,7 @@ export default function LoginScreen() {
       <FormLayout>
         <View style={styles.header}>
           <Text style={styles.title}>RepTrack</Text>
-          <Text style={styles.subtitle}>Suis tes séances de callisthénie et de musculation.</Text>
+          <Text style={styles.subtitle}>Note tes séances de callisthénie et suis ta progression, des tractions au front lever.</Text>
         </View>
 
         {error ? <ErrorMessage message={error} /> : null}

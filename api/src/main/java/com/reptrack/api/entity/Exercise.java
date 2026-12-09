@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 
 /**
  * Un exercice du catalogue (table "exercises"), commun à tous les utilisateurs.
- * Le catalogue est rempli par la migration Flyway V2.
+ * Le catalogue est rempli par les migrations Flyway V2 et V3.
  */
 @Entity
 @Table(name = "exercises")
@@ -22,7 +22,8 @@ public class Exercise {
 
 	private String name;
 
-	private String muscleGroup;
+	/** Famille de mouvements : Poussée, Tirage, Jambes, Gainage ou Figures. */
+	private String category;
 
 	/** Stocké en texte ("REPS" ou "DURATION") plutôt qu'en numéro, pour rester lisible en base. */
 	@Enumerated(EnumType.STRING)
@@ -31,9 +32,9 @@ public class Exercise {
 	protected Exercise() {
 	}
 
-	public Exercise(String name, String muscleGroup, ExerciseType type) {
+	public Exercise(String name, String category, ExerciseType type) {
 		this.name = name;
-		this.muscleGroup = muscleGroup;
+		this.category = category;
 		this.type = type;
 	}
 
@@ -45,8 +46,8 @@ public class Exercise {
 		return name;
 	}
 
-	public String getMuscleGroup() {
-		return muscleGroup;
+	public String getCategory() {
+		return category;
 	}
 
 	public ExerciseType getType() {

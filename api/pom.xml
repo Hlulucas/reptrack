@@ -15,7 +15,7 @@
 	<artifactId>reptrack-api</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name>RepTrack API</name>
-	<description>API REST de RepTrack : suivi de séances de callisthénie et de musculation</description>
+	<description>API REST de RepTrack : suivi de séances de callisthénie</description>
 
 	<properties>
 		<java.version>21</java.version>

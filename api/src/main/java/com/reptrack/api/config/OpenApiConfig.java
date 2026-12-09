@@ -21,7 +21,7 @@ import io.swagger.v3.oas.annotations.security.SecurityScheme;
 		info = @Info(
 				title = "RepTrack API",
 				version = "1.0",
-				description = "API de suivi de séances de callisthénie et de musculation"),
+				description = "API de suivi de séances de callisthénie"),
 		security = @SecurityRequirement(name = "bearerAuth"))
 @SecurityScheme(name = "bearerAuth", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
 public class OpenApiConfig {

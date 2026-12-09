@@ -23,7 +23,8 @@ Il sert à réviser avant un entretien. Les questions qu'on peut me poser, avec 
 16. [Écrans des séances (étape 11)](#16-écrans-des-séances-étape-11)
 17. [Résumé et progression par exercice (étape 12)](#17-résumé-et-progression-par-exercice-étape-12)
 18. [README final et pistes d'amélioration (étape 13)](#18-readme-final-et-pistes-damélioration-étape-13)
-19. [Questions d'entretien](#19-questions-dentretien)
+19. [Recentrage sur la callisthénie, onglets et records](#19-recentrage-sur-la-callisthénie-onglets-et-records)
+20. [Questions d'entretien](#20-questions-dentretien)
 
 ---
 
@@ -205,6 +206,7 @@ Une **migration** est un script SQL versionné, rangé dans `src/main/resources/
 |---|---|
 | `V1__create_tables.sql` | Création des 4 tables, des contraintes et des index |
 | `V2__insert_exercises.sql` | Catalogue de départ : 27 exercices (21 en répétitions, 6 en durée) |
+| `V3__calisthenics_catalog.sql` | Recentrage sur la callisthénie : colonne `category`, exercices de musculation retirés, figures ajoutées (38 exercices, voir la partie 19) |
 
 Au démarrage de l'API, Flyway regarde la table `flyway_schema_history` pour savoir quelles versions sont déjà appliquées, puis exécute les nouvelles **dans l'ordre**. Il enregistre aussi une **somme de contrôle** (checksum) de chaque script : si on modifie un script déjà appliqué, l'API refuse de démarrer.
 
@@ -430,7 +432,7 @@ De même, `buildSets` charge tous les exercices cités en une requête (`findAll
 
 ```json
 {
-  "exercise": { "id": 9, "name": "Tractions", "muscleGroup": "Dos", "type": "REPS" },
+  "exercise": { "id": 9, "name": "Tractions", "category": "Tirage", "type": "REPS" },
   "sessionCount": 3,
   "bestSet": { "date": "2026-12-07", "reps": 5, "weightKg": 10.00, "durationSeconds": null },
   "sessions": [
@@ -477,17 +479,17 @@ Le **JPQL** ressemble au SQL, mais il porte sur les **entités et leurs attribut
 | **Tranche** (*slice*) | `RepositoryTest` (`@DataJpaTest`) | Seulement JPA et la base H2 | Rapide |
 | **Intégration** | `AuthControllerTest`, `WorkoutControllerTest`... (`@SpringBootTest`) | Toute l'application : sécurité, contrôleurs, services, base | Plus lent |
 
-### Ce qui est testé (47 tests)
+### Ce qui est testé (50 tests)
 
 | Classe | Tests | Contenu |
 |---|---|---|
 | `AuthControllerTest` | 11 | Inscription (normalisation de l'email, email déjà pris, données invalides), connexion (bons identifiants, mauvais mot de passe, email inconnu), jetons (absent, contenu modifié, expiré, autre émetteur) |
 | `ErrorHandlingTest` (étape 8) | 7 | 401 en JSON (jeton absent ou invalide), JSON illisible, id non numérique, route inconnue, méthode non autorisée, documentation publique |
-| `WorkoutControllerTest` | 10 | Catalogue, création, liste triée, modification, suppression, validation (champs, séries, répétitions ou durée, exercice inconnu) |
+| `WorkoutControllerTest` | 10 | Catalogue (38 exercices, catégories), création, liste triée, modification, suppression, validation (champs, séries, répétitions ou durée, exercice inconnu) |
 | `WorkoutAccessTest` | 5 | **Bob ne peut ni voir, ni lire, ni modifier, ni supprimer la séance d'Alice**, et elle ne compte pas dans ses statistiques |
-| `StatsControllerTest` | 4 | Résumé (vide, puis avec séances de cette semaine et d'avant), progression, exercice inconnu |
-| `StatsServiceTest` | 4 | Règles de la meilleure série (plus lourde puis plus de répétitions, égalité, durée), volume par séance |
-| `RepositoryTest` | 3 | Catalogue chargé par Flyway, recherche par email, séance enregistrée avec ses séries |
+| `StatsControllerTest` | 6 | Résumé (vide, puis avec séances de cette semaine et d'avant), progression, exercice inconnu, records (vides, puis un par exercice et jamais ceux d'un autre utilisateur) |
+| `StatsServiceTest` | 5 | Règles de la meilleure série (plus lourde puis plus de répétitions, égalité, durée), volume par séance, records triés du plus récent au plus ancien |
+| `RepositoryTest` | 3 | Catalogue chargé par Flyway (V2 puis V3 : 38 exercices, 5 catégories), recherche par email, séance enregistrée avec ses séries |
 | `RepTrackApplicationTests` | 1 | L'application démarre |
 | `CorsTest` (étape 9) | 2 | Pré-vérification CORS acceptée depuis l'appli web, refusée depuis une autre origine |
 
@@ -778,7 +780,7 @@ Un seul composant `WorkoutForm` sert à la création et à la modification. La s
 | `WorkoutForm.tsx` | État du formulaire, validation, envoi |
 | `DateStepper.tsx` | Date avec deux flèches (jour précédent / suivant), sans date future |
 | `SetEditor.tsx` | Une série : répétitions et lest, ou durée selon le type d'exercice |
-| `ExercisePicker.tsx` | Fenêtre (`Modal`) de choix d'exercice, avec recherche sans accents et classement par groupe musculaire (`SectionList`) |
+| `ExercisePicker.tsx` | Fenêtre (`Modal`) de choix d'exercice, avec recherche sans accents et classement par catégorie : poussée, tirage, jambes, gainage, figures (`SectionList`) |
 | `setDraft.ts` | Le type d'une série en cours de saisie et les fonctions de conversion et de validation |
 
 **Pourquoi des valeurs en texte (`SetDraft`) ?** Un champ contient du texte : « 7,5 », « » ou « 1O » (avec la lettre O). On garde ce texte tel quel pendant la saisie, et on ne le convertit en nombre qu'à l'envoi, après validation (`validateDraft`, mêmes règles que l'API). La virgule décimale française est acceptée et transformée en point (`7,5` → `7.5`).
@@ -811,7 +813,7 @@ Problème rencontré : dans un navigateur, la fenêtre de choix d'exercice resta
 
 ### Le résumé sur l'accueil
 
-`SummaryCard` affiche les chiffres de `GET /api/stats/summary` en haut de la liste : séances de la semaine (du lundi au dimanche), séances au total, séries au total, et la date de la dernière séance. Le résumé est chargé **séparément** de la liste (deux `useApiData`) : si son appel échoue, la liste reste utilisable. Tirer la liste vers le bas recharge les deux.
+`SummaryCard` affiche les chiffres de `GET /api/stats/summary` en haut de la liste (il est maintenant dans l'onglet Profil, et l'accueil a un bandeau de régularité : voir la partie 19) : séances de la semaine (du lundi au dimanche), séances au total, séries au total, et la date de la dernière séance. Le résumé est chargé **séparément** de la liste (deux `useApiData`) : si son appel échoue, la liste reste utilisable. Tirer la liste vers le bas recharge les deux.
 
 ### Les écrans de progression
 
@@ -872,14 +874,81 @@ Ce qu'on pourrait ajouter, et qu'il faut savoir citer en entretien :
 - **Pagination** de `GET /api/workouts` (`Pageable` de Spring Data) quand la liste devient longue.
 - **Intégration continue** : une GitHub Action qui lance `mvnw test` et `npm run typecheck` à chaque push.
 - **Déploiement** : l'API et la base chez un hébergeur, et un vrai fichier d'installation de l'appli avec EAS Build.
-- **Mode hors ligne** : enregistrer une séance sans réseau et l'envoyer plus tard (la salle de sport n'a pas toujours de connexion).
+- **Mode hors ligne** : enregistrer une séance sans réseau et l'envoyer plus tard (au parc de street workout, le réseau ne passe pas toujours).
 
 ### Reste à faire
 
 - Publication sur GitHub (dépôt public `reptrack`)
 - Ajout au portfolio (étape 14)
 
-## 19. Questions d'entretien
+## 19. Recentrage sur la callisthénie, onglets et records
+
+Après l'étape 13, RepTrack a été recentré sur la **callisthénie** uniquement (exercices au poids du corps, parfois lestés), et l'appli a été retravaillée : onglets, records, régularité, nouveau design.
+
+### Le catalogue : migration V3
+
+V2 contenait aussi des exercices de musculation (développé couché, squat barre...). Comme V2 est **déjà appliquée**, on ne la modifie pas (Flyway refuserait de démarrer, voir la partie 7) : une nouvelle migration `V3__calisthenics_catalog.sql` fait évoluer la base.
+
+1. `alter table exercises rename column muscle_group to category` : en callisthénie, on range les exercices par **famille de mouvements** (Poussée, Tirage, Jambes, Gainage, Figures), comme dans un programme d'entraînement, plutôt que par muscle.
+2. Les 6 exercices de musculation sont supprimés. Leurs séries doivent l'être **avant** (sinon la clé étrangère `workout_sets.exercise_id` bloque), puis les séances devenues vides (une séance a toujours au moins une série). Sur ma base, aucune série n'utilisait ces exercices : rien n'a été perdu. En production, on préviendrait les utilisateurs avant.
+3. Les exercices restants reçoivent leur catégorie (`update ... where name in (...)`).
+4. 17 exercices sont ajoutés, surtout des **figures** (skills) : front lever, back lever, planche, drapeau, V-sit...
+
+**Les étapes d'une figure** (« Front lever groupé » puis « Front lever ») sont des exercices séparés : on suit sa progression étape par étape, et le modèle de données ne change pas. Une figure se mesure en secondes de tenue (`DURATION`), sauf le muscle-up, compté en répétitions. Le **lest** reste possible : les tractions et dips lestés font partie de la callisthénie.
+
+Côté code, le champ `muscleGroup` devient `category` dans l'entité, le DTO (`ExerciseResponse`), le type TypeScript et l'écran de choix d'exercice, qui affiche les catégories dans l'ordre d'une séance (`CATEGORY_ORDER`).
+
+### La route des records : `GET /api/stats/records`
+
+```json
+[
+  { "exercise": { "id": 39, "name": "Front lever groupé", "category": "Figures", "type": "DURATION" },
+    "bestSet": { "date": "2026-12-09", "reps": null, "weightKg": null, "durationSeconds": 15 } }
+]
+```
+
+`StatsService.getPersonalRecords` lit **toutes les séries de l'utilisateur en une requête** (`join fetch` de la séance et de l'exercice, donc pas de problème N+1), les regroupe par exercice dans une `LinkedHashMap`, et applique à chaque groupe la même règle de meilleure série que la progression (`findBestSet`). La liste est triée du record le plus récent au plus ancien avec un `Comparator`. Limite : avec des milliers de séries, il vaudrait mieux calculer les records en SQL (fonction de fenêtre `row_number() over (partition by exercise_id order by ...)`).
+
+### Les onglets
+
+```
+src/app/
+├── _layout.tsx          pile d'écrans (Stack) + écrans protégés
+├── (tabs)/
+│   ├── _layout.tsx      les trois onglets (Tabs)
+│   ├── index.tsx        Séances  → /
+│   ├── progress.tsx     Progression → /progress
+│   └── profile.tsx      Profil → /profile
+├── workouts/...         s'ouvrent par-dessus les onglets
+└── progress/[exerciseId].tsx
+```
+
+Le dossier `(tabs)` est un **groupe** : les parenthèses n'apparaissent pas dans l'URL. La pile (`Stack`) contient le groupe d'onglets, et les autres écrans (détail, formulaire) s'empilent par-dessus avec un bouton retour. Les onglets viennent d'expo-router (`expo-router/js-tabs`) : pas de dépendance en plus.
+
+### Les icônes : `@expo/vector-icons`
+
+C'est la **seule dépendance ajoutée** : la police d'icônes Material Icons, maintenue par Expo. Toutes les icônes passent par le composant `Icon` : la famille est choisie à un seul endroit. La skill Expo conseille les SF Symbols sur iOS et Material sur Android ; j'ai gardé **une seule famille** (Material) partout, y compris sur le web, pour n'avoir qu'une dépendance à expliquer.
+
+### L'accueil : régularité et records
+
+- **Semaines d'affilée** (`utils/streak.ts`) : on calcule le lundi de la semaine de chaque séance (`mondayOf`), on les met dans un `Set`, puis on remonte semaine par semaine depuis la semaine en cours tant qu'elles sont dans le `Set`. Si la semaine en cours n'a pas encore de séance, la série n'est pas perdue (la semaine n'est pas finie) : on commence à la semaine dernière.
+- **Les pastilles de la semaine** (L M M J V S D) : cochées les jours avec une séance, entourées en orange pour aujourd'hui. Le lecteur d'écran lit une phrase (« Cette semaine, séance lundi, mardi ») au lieu de sept ronds.
+- **Records récents** : les 3 premiers de `GET /api/stats/records`, avec un badge « Nouveau » si le record a moins de 7 jours. Les dates `AAAA-MM-JJ` se comparent comme du texte.
+- Les trois chargements (séances, résumé, records) sont indépendants : si l'un échoue, le reste s'affiche.
+
+### Le design
+
+- **Thème** (`theme.ts`) : une couleur principale (bleu), une couleur chaude réservée aux records et à la régularité (ambre), un bandeau sombre pour l'accueil.
+- **Cartes** : ombre CSS `boxShadow` (comprise par React Native récent et par le navigateur) et coins `borderCurve: 'continuous'` sur iOS.
+- **Chiffres** en `fontVariant: ['tabular-nums']` : tous les chiffres ont la même largeur, les nombres ne « sautent » pas.
+- **Grand écran** : dans un navigateur d'ordinateur, l'appli reste une colonne centrée de 600 px au plus (`maxWidth` dans `_layout.tsx`).
+- **Barre d'onglets** : sa hauteur par défaut (49 px) coupait le bas des libellés dans le navigateur. Elle est fixée à 60 px **plus la marge du bas de l'écran** (`useSafeAreaInsets`), sinon la barre passerait sous la barre de geste des téléphones récents.
+
+### Les nouvelles captures
+
+Les captures de `docs/screenshots/` ont été refaites avec les données de démonstration de callisthénie (tractions lestées, front lever groupé, L-sit, équilibre...), générées par un script sur un compte fictif. Elles sont six, en deux lignes de trois (`<br>` dans la balise `<p>` du README).
+
+## 20. Questions d'entretien
 
 **Pourquoi faire tourner PostgreSQL dans Docker plutôt que l'installer sur Windows ?**
 Pour trois raisons. D'abord, c'est **reproductible** : la version est écrite dans `docker-compose.yml`, et n'importe qui lance la même base avec une seule commande. Ensuite, c'est **isolé** : rien n'est installé dans Windows, et on peut tout supprimer d'un coup. Enfin, c'est **proche de la production**, où les applications tournent souvent dans des conteneurs.
@@ -1090,3 +1159,18 @@ Des tests côté mobile, d'abord sur les fonctions pures (validation d'une séri
 
 **Pourquoi n'y a-t-il pas de tests automatiques côté mobile ?**
 J'ai concentré les tests automatiques sur l'API, là où sont les règles importantes (sécurité, accès aux séances des autres, calcul des statistiques) : 47 tests. Côté mobile, chaque écran a été vérifié à la main contre la vraie API, et le compilateur TypeScript vérifie les types à chaque modification. C'est la première amélioration que je ferais, avec jest-expo.
+
+**Pourquoi une migration V3 plutôt que de modifier V2 ?**
+Flyway enregistre une somme de contrôle de chaque script appliqué : si V2 changeait, l'API refuserait de démarrer sur toute base où V2 est déjà passée. Et surtout, une base en production ne peut pas être recréée de zéro : on la fait évoluer par de nouveaux scripts, appliqués dans l'ordre, qui gardent l'historique des changements.
+
+**Pourquoi supprimer les séries avant les exercices dans V3 ?**
+`workout_sets.exercise_id` est une clé étrangère vers `exercises` : PostgreSQL refuse de supprimer un exercice encore utilisé. On supprime donc d'abord les séries concernées, puis les séances devenues vides, puis les exercices.
+
+**Comment calculez-vous les semaines d'affilée ?**
+Dans l'appli : je prends le lundi de la semaine de chaque séance, je les range dans un `Set`, puis je remonte semaine par semaine depuis la semaine en cours tant que le lundi est dans le `Set`. La semaine en cours ne casse pas la série tant qu'elle n'est pas finie. La liste des séances est déjà chargée sur l'accueil : pas besoin d'une route de plus.
+
+**Comment l'API calcule-t-elle les records ?**
+Une seule requête charge toutes les séries de l'utilisateur avec leur séance et leur exercice (`join fetch`), le service les regroupe par exercice et garde la meilleure série de chaque groupe, avec la même règle que la progression. Le filtre `where w.user.id = :userId` garantit qu'on ne voit que ses propres records, ce qu'un test vérifie.
+
+**Pourquoi les étapes d'une figure sont-elles des exercices séparés ?**
+Parce qu'en callisthénie, on progresse étape par étape (groupé, une jambe, écarté, complet), et chaque étape a ses propres records. En faire des exercices du catalogue ne demande aucun changement du modèle. Si on voulait relier les étapes entre elles (afficher « prochaine étape »), on ajouterait une colonne `next_step_id`.

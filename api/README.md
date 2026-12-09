@@ -62,7 +62,7 @@ Toutes les routes, sauf l'inscription et la connexion, exigent l'en-tête `Autho
 | POST | `/api/auth/register` | Inscription, renvoie un jeton | 201 |
 | POST | `/api/auth/login` | Connexion, renvoie un jeton | 200 |
 | GET | `/api/me` | Utilisateur connecté | 200 |
-| GET | `/api/exercises` | Catalogue d'exercices | 200 |
+| GET | `/api/exercises` | Catalogue d'exercices de callisthénie (poussée, tirage, jambes, gainage, figures) | 200 |
 | GET | `/api/workouts` | Mes séances (les plus récentes d'abord) | 200 |
 | POST | `/api/workouts` | Créer une séance | 201 |
 | GET | `/api/workouts/{id}` | Détail d'une séance | 200 |
@@ -70,6 +70,7 @@ Toutes les routes, sauf l'inscription et la connexion, exigent l'en-tête `Autho
 | DELETE | `/api/workouts/{id}` | Supprimer une séance | 204 |
 | GET | `/api/stats/summary` | Résumé : séances au total et cette semaine, séries | 200 |
 | GET | `/api/stats/exercises/{id}` | Progression : meilleure série, volume par séance | 200 |
+| GET | `/api/stats/records` | Records : meilleure série de chaque exercice pratiqué | 200 |
 
 Un utilisateur n'accède qu'à **ses** séances : la séance d'un autre renvoie `404`.
 
@@ -121,7 +122,7 @@ Toutes les erreurs ont le même format JSON, **ProblemDetail** (RFC 9457) :
 ./mvnw test                       # Windows : .\mvnw.cmd test
 ```
 
-47 tests (JUnit 5, MockMvc, Mockito) sur une base **H2** en mémoire : Docker n'est pas nécessaire. Ils couvrent l'authentification (y compris les jetons modifiés, expirés ou d'un autre émetteur), le CRUD des séances, la validation, les statistiques, les erreurs, CORS, et surtout l'**interdiction d'accéder aux séances d'un autre utilisateur**.
+50 tests (JUnit 5, MockMvc, Mockito) sur une base **H2** en mémoire : Docker n'est pas nécessaire. Ils couvrent l'authentification (y compris les jetons modifiés, expirés ou d'un autre émetteur), le CRUD des séances, la validation, les statistiques et les records, les erreurs, CORS, et surtout l'**interdiction d'accéder aux séances d'un autre utilisateur**.
 
 ## Organisation du code
 
