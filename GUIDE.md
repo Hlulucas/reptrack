@@ -883,7 +883,7 @@ Ce qu'on pourrait ajouter, et qu'il faut savoir citer en entretien :
 ### Reste à faire
 
 - ~~Publication sur GitHub~~ : fait, [github.com/Hlulucas/reptrack](https://github.com/Hlulucas/reptrack) (voir la partie 21)
-- Ajout au portfolio (étape 14)
+- ~~Ajout au portfolio~~ : fait, étude de cas sur [portfolio-lh-dev.vercel.app/projets.html#reptrack](https://portfolio-lh-dev.vercel.app/projets.html#reptrack) et carte dans les projets phares de l'accueil
 
 ## 19. Recentrage sur la callisthénie, onglets et records
 
