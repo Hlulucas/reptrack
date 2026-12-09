@@ -5,7 +5,7 @@ Application **Expo (React Native)** en TypeScript qui utilise l'[API RepTrack](.
 <p>
   <img src="../docs/screenshots/01-connexion.jpg" width="180" alt="Écran de connexion">
   <img src="../docs/screenshots/02-seances.jpg" width="180" alt="Accueil : semaines d'affilée, jours de la semaine et records récents">
-  <img src="../docs/screenshots/03-seance.jpg" width="180" alt="Détail d'une séance : tractions lestées, front lever groupé et L-sit">
+  <img src="../docs/screenshots/03-seance.jpg" width="180" alt="Détail d'une séance (tractions lestées, front lever groupé, L-sit) avec le bouton Refaire cette séance">
   <br>
   <img src="../docs/screenshots/04-exercices.jpg" width="180" alt="Choix d'un exercice, classé par catégorie : ici les figures">
   <img src="../docs/screenshots/05-records.jpg" width="180" alt="Onglet Progression avec le record de chaque exercice pratiqué">
@@ -19,8 +19,8 @@ Application **Expo (React Native)** en TypeScript qui utilise l'[API RepTrack](.
 | `login` | connexion |
 | `register` | création de compte |
 | `(tabs)/index` | onglet Séances : semaines d'affilée, jours de la semaine, records récents, historique |
-| `workouts/new` | nouvelle séance : date, notes, séries |
-| `workouts/[id]` | détail d'une séance, suppression |
+| `workouts/new` | nouvelle séance : date, notes, séries, minuteur de repos ; avec `?from=12`, reprend les séries de la séance 12 |
+| `workouts/[id]` | détail d'une séance, « Refaire cette séance », suppression |
 | `workouts/[id]/edit` | modification d'une séance |
 | `(tabs)/progress` | onglet Progression : choix d'un exercice, avec mon record sur ceux déjà pratiqués |
 | `progress/[exerciseId]` | meilleure série, graphique par séance et historique |

@@ -10,15 +10,20 @@ import { FormLayout } from '@/components/FormLayout';
 import { TextField } from '@/components/TextField';
 import { useApiData } from '@/hooks/useApiData';
 import { colors, spacing } from '@/theme';
-import { today } from '@/utils/format';
+import { formatLongDate, today } from '@/utils/format';
 import { DateStepper } from './DateStepper';
 import { ExercisePicker } from './ExercisePicker';
+import { RestTimer } from './RestTimer';
 import { SetEditor } from './SetEditor';
 import { copyDraft, draftFromSet, draftToInput, newDraft, validateDraft, type SetDraft } from './setDraft';
 
 type WorkoutFormProps = {
   /** La séance à modifier ; absente pour une nouvelle séance. */
   initialWorkout?: Workout;
+  /** Une ancienne séance à refaire : on reprend ses séries, avec la date du jour et sans les notes. */
+  template?: Workout;
+  /** Affiche le minuteur de repos en bas de l'écran (pendant la séance, pas pour corriger une séance passée). */
+  showRestTimer?: boolean;
   submitLabel: string;
   /** Envoie la séance à l'API. En cas d'erreur, la promesse est rejetée et le formulaire l'affiche. */
   onSubmit: (input: WorkoutInput) => Promise<void>;
@@ -28,11 +33,12 @@ type WorkoutFormProps = {
  * Le formulaire d'une séance, partagé par la création et la modification :
  * date, notes, et la liste des séries.
  */
-export function WorkoutForm({ initialWorkout, submitLabel, onSubmit }: WorkoutFormProps) {
+export function WorkoutForm({ initialWorkout, template, showRestTimer = false, submitLabel, onSubmit }: WorkoutFormProps) {
   const [date, setDate] = useState(initialWorkout?.date ?? today());
   const [notes, setNotes] = useState(initialWorkout?.notes ?? '');
   // La fonction passée à useState n'est appelée qu'au premier affichage.
-  const [sets, setSets] = useState<SetDraft[]>(() => initialWorkout?.sets.map(draftFromSet) ?? []);
+  // Séries de départ : celles de la séance modifiée, ou celles de la séance à refaire, ou aucune.
+  const [sets, setSets] = useState<SetDraft[]>(() => (initialWorkout ?? template)?.sets.map(draftFromSet) ?? []);
   // Erreur de chaque série, rangée par sa clé locale.
   const [setErrors, setSetErrors] = useState<Record<number, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +128,11 @@ export function WorkoutForm({ initialWorkout, submitLabel, onSubmit }: WorkoutFo
         {sets.length === 0 ? (
           <Text style={styles.hint}>Ajoute un exercice pour saisir ta première série.</Text>
         ) : null}
+        {template ? (
+          <Text style={styles.hint}>
+            Séries reprises de la séance du {formatLongDate(template.date)} : ajuste-les à ce que tu fais aujourd'hui.
+          </Text>
+        ) : null}
 
         {sets.map((draft, index) => (
           <SetEditor
@@ -145,6 +156,9 @@ export function WorkoutForm({ initialWorkout, submitLabel, onSubmit }: WorkoutFo
           <Button title={submitLabel} onPress={handleSubmit} loading={isSubmitting} />
         </View>
       </FormLayout>
+
+      {/* En dehors de la zone qui défile : le minuteur reste visible en bas de l'écran. */}
+      {showRestTimer ? <RestTimer /> : null}
 
       <ExercisePicker
         visible={isPickerOpen}

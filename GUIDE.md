@@ -24,7 +24,8 @@ Il sert à réviser avant un entretien. Les questions qu'on peut me poser, avec 
 17. [Résumé et progression par exercice (étape 12)](#17-résumé-et-progression-par-exercice-étape-12)
 18. [README final et pistes d'amélioration (étape 13)](#18-readme-final-et-pistes-damélioration-étape-13)
 19. [Recentrage sur la callisthénie, onglets et records](#19-recentrage-sur-la-callisthénie-onglets-et-records)
-20. [Questions d'entretien](#20-questions-dentretien)
+20. [Refaire une séance et minuteur de repos](#20-refaire-une-séance-et-minuteur-de-repos)
+21. [Questions d'entretien](#21-questions-dentretien)
 
 ---
 
@@ -948,7 +949,42 @@ C'est la **seule dépendance ajoutée** : la police d'icônes Material Icons, ma
 
 Les captures de `docs/screenshots/` ont été refaites avec les données de démonstration de callisthénie (tractions lestées, front lever groupé, L-sit, équilibre...), générées par un script sur un compte fictif. Elles sont six, en deux lignes de trois (`<br>` dans la balise `<p>` du README).
 
-## 20. Questions d'entretien
+## 20. Refaire une séance et minuteur de repos
+
+Deux fonctions pour se servir de l'appli **pendant** l'entraînement, et pas seulement après.
+
+### Refaire une séance
+
+En callisthénie, on répète souvent la même séance d'une semaine à l'autre en essayant de faire un peu mieux. Le bouton **« Refaire cette séance »**, en bas du détail d'une séance, ouvre le formulaire de création déjà rempli.
+
+1. Le bouton ouvre `/workouts/new?from=42`. Le **paramètre d'URL** `from` dit quelle séance reprendre ; `useLocalSearchParams` le lit, comme `[id]` dans le détail.
+2. `new.tsx` regarde si `from` est présent. Si oui, il affiche `RepeatWorkoutForm`, qui charge la séance 42 avec `useApiData`, puis le formulaire.
+3. `WorkoutForm` reçoit la séance dans sa prop `template` : il reprend ses séries (mêmes exercices, mêmes valeurs à ajuster), mais avec la **date du jour** et **sans les notes**. Une phrase rappelle d'où viennent les séries.
+4. À l'enregistrement, c'est une **nouvelle** séance (`POST /api/workouts`) : l'ancienne ne change pas. Rien à modifier dans l'API.
+
+**Pourquoi un composant `RepeatWorkoutForm` à part ?** Un hook (`useApiData`) ne peut pas être appelé dans un `if` : React reconnaît chaque hook par son **ordre d'appel**, qui doit être le même à chaque affichage. On met donc le hook dans un composant qui n'est affiché que s'il y a une séance à reprendre.
+
+### Le minuteur de repos (`components/workout/RestTimer.tsx`)
+
+Une barre en bas du formulaire de création : « Repos » et quatre durées (1:00, 1:30, 2:00, 3:00). Pendant le repos, elle affiche le temps restant, une barre de progression, « +15 s » et « Arrêter ». À la fin, le téléphone vibre et la barre affiche « Repos fini ! ».
+
+- **On retient l'heure de fin** (`endsAt = Date.now() + durée`), pas un compteur qu'on diminue de 1 chaque seconde. Quand l'écran s'éteint ou qu'on change d'appli, le téléphone met le JavaScript en pause : un compteur prendrait du retard, alors que `endsAt - Date.now()` donne toujours le bon temps restant.
+- **`setInterval` dans un `useEffect`** relit l'heure 4 fois par seconde pendant le repos. La fonction renvoyée par `useEffect` (`clearInterval`) arrête l'intervalle quand le repos s'arrête ou quand on quitte l'écran : sinon il continuerait de tourner pour rien (fuite mémoire).
+- **`Vibration`** vient de React Native : pas de dépendance en plus. Sur Android, le tableau `[0, 400, 200, 400]` donne deux vibrations.
+- Le minuteur n'est affiché qu'à la **création** (`showRestTimer`) : quand on corrige une séance passée, on ne se repose pas entre deux séries.
+- La barre garde **la même hauteur** arrêtée ou en marche (la barre de progression est là mais transparente) : le formulaire au-dessus ne « saute » pas au démarrage du repos.
+- Elle est placée **hors de la zone qui défile** (`FormLayout`) : elle reste visible en bas pendant qu'on fait défiler les séries.
+
+**Limite** : si l'appli est en arrière-plan à la fin du repos, la vibration n'arrive qu'au retour dans l'appli. Pour prévenir même appli fermée, il faudrait une **notification programmée** (`expo-notifications`), donc une dépendance et une autorisation de plus.
+
+### Comment c'est vérifié
+
+Dans le navigateur, avec le compte de démonstration :
+- « Refaire cette séance » sur la séance du 9 décembre ouvre « Refaire une séance » avec ses 8 séries, la date du jour et des notes vides ; l'enregistrement crée une nouvelle séance avec les mêmes séries (supprimée ensuite) ;
+- le minuteur décompte, « +15 s » ajoute 15 secondes, « Arrêter » revient au choix des durées ; pour tester la fin sans attendre, `Date.now` a été avancé de 10 minutes dans la console : la barre affiche « Repos fini ! » ;
+- le minuteur n'apparaît pas sur l'écran de modification.
+
+## 21. Questions d'entretien
 
 **Pourquoi faire tourner PostgreSQL dans Docker plutôt que l'installer sur Windows ?**
 Pour trois raisons. D'abord, c'est **reproductible** : la version est écrite dans `docker-compose.yml`, et n'importe qui lance la même base avec une seule commande. Ensuite, c'est **isolé** : rien n'est installé dans Windows, et on peut tout supprimer d'un coup. Enfin, c'est **proche de la production**, où les applications tournent souvent dans des conteneurs.
@@ -1174,3 +1210,12 @@ Une seule requête charge toutes les séries de l'utilisateur avec leur séance 
 
 **Pourquoi les étapes d'une figure sont-elles des exercices séparés ?**
 Parce qu'en callisthénie, on progresse étape par étape (groupé, une jambe, écarté, complet), et chaque étape a ses propres records. En faire des exercices du catalogue ne demande aucun changement du modèle. Si on voulait relier les étapes entre elles (afficher « prochaine étape »), on ajouterait une colonne `next_step_id`.
+
+**Comment fonctionne votre minuteur de repos ?**
+Je retiens l'heure de fin du repos plutôt qu'un compteur. Un `setInterval`, lancé dans un `useEffect`, relit l'heure plusieurs fois par seconde et calcule le temps restant ; à zéro, le téléphone vibre. Comme le calcul part de l'heure, le temps reste juste même si le téléphone a mis l'appli en pause. La fonction de nettoyage du `useEffect` arrête l'intervalle quand on quitte l'écran.
+
+**Pourquoi « Refaire une séance » ne demande-t-il rien de nouveau à l'API ?**
+Parce que c'est une nouvelle séance comme une autre : l'appli lit l'ancienne avec `GET /api/workouts/{id}`, pré-remplit le formulaire, et l'utilisateur l'enregistre avec `POST /api/workouts`. Tout se passe côté appli, avec un paramètre d'URL (`?from=42`).
+
+**Quelle est la règle des hooks, et où l'avez-vous rencontrée ?**
+Un hook doit être appelé au premier niveau d'un composant, jamais dans une condition ou une boucle, car React les reconnaît par leur ordre d'appel. Pour charger une séance seulement quand il faut la refaire, j'ai mis `useApiData` dans un petit composant (`RepeatWorkoutForm`) affiché sous condition, au lieu d'appeler le hook dans un `if`.

@@ -5,7 +5,7 @@ Application de suivi de séances de **callisthénie** (entraînement au poids du
 <p>
   <img src="docs/screenshots/01-connexion.jpg" width="180" alt="Écran de connexion">
   <img src="docs/screenshots/02-seances.jpg" width="180" alt="Accueil : semaines d'affilée, jours de la semaine et records récents">
-  <img src="docs/screenshots/03-seance.jpg" width="180" alt="Détail d'une séance : tractions lestées, front lever groupé et L-sit">
+  <img src="docs/screenshots/03-seance.jpg" width="180" alt="Détail d'une séance (tractions lestées, front lever groupé, L-sit) avec le bouton Refaire cette séance">
   <br>
   <img src="docs/screenshots/04-exercices.jpg" width="180" alt="Choix d'un exercice, classé par catégorie : ici les figures">
   <img src="docs/screenshots/05-records.jpg" width="180" alt="Onglet Progression avec le record de chaque exercice pratiqué">
@@ -20,6 +20,8 @@ Application de suivi de séances de **callisthénie** (entraînement au poids du
 - Catalogue de 38 exercices de callisthénie en 5 catégories : poussée, tirage, jambes, gainage et **figures** (front lever, planche, drapeau, équilibre…), avec leurs étapes de progression
 - Création d'une séance : date, notes et séries (exercice, répétitions, lest en kg ou durée en secondes)
 - Consultation, modification et suppression de ses séances
+- **Refaire une séance** : une ancienne séance sert de modèle à celle du jour
+- **Minuteur de repos** entre les séries, avec vibration à la fin
 - Progression par exercice (meilleure série, volume par séance) et **records personnels**
 - Régularité : semaines d'affilée avec au moins une séance et jours d'entraînement de la semaine
 - Chaque utilisateur n'a accès qu'à ses propres séances

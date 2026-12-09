@@ -96,6 +96,13 @@ export default function WorkoutDetailScreen() {
           </Card>
         ))}
 
+        {/* Reprend les séries de cette séance dans une nouvelle, datée d'aujourd'hui. */}
+        <Button
+          title="Refaire cette séance"
+          icon="replay"
+          onPress={() => router.push(`/workouts/new?from=${workoutId}`)}
+        />
+
         {deleteError ? <ErrorMessage message={deleteError} /> : null}
         <Button title="Supprimer la séance" variant="danger" onPress={handleDelete} loading={isDeleting} />
       </ScrollView>
