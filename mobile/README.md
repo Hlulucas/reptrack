@@ -45,6 +45,7 @@ Dans `.env`, `EXPO_PUBLIC_API_URL` doit contenir l'adresse IP locale du PC (comm
 - La touche `w` ouvre l'appli dans un navigateur (`http://localhost:8081`, origine autorisée par la configuration CORS de l'API).
 
 Vérifier les types TypeScript : `npm run typecheck`.
+Vérifier la configuration Expo (dépendances et versions) : `npx expo-doctor`.
 
 ## Organisation du code
 
@@ -68,7 +69,8 @@ src/
 | `react-native-screens`, `react-native-safe-area-context`, `expo-linking`, `expo-constants` | dépendances requises par expo-router |
 | `expo-secure-store` | stockage chiffré du jeton JWT sur le téléphone |
 | `expo-status-bar` | couleur de la barre d'état |
-| `@expo/vector-icons` | icônes Material Icons (onglets, boutons, records), toutes affichées par le composant `Icon` |
+| `@expo/vector-icons` | icônes Material Icons (logo, onglets, boutons, records), toutes affichées par le composant `Icon` |
+| `expo-font` | chargement de la police des icônes (demandé par `@expo/vector-icons`) |
 | `react-dom`, `react-native-web` | version navigateur, utilisée pour le développement et les tests manuels |
 | `typescript`, `@types/react` | vérification des types (développement) |
 

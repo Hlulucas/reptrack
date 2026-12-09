@@ -25,7 +25,8 @@ Il sert à réviser avant un entretien. Les questions qu'on peut me poser, avec 
 18. [README final et pistes d'amélioration (étape 13)](#18-readme-final-et-pistes-damélioration-étape-13)
 19. [Recentrage sur la callisthénie, onglets et records](#19-recentrage-sur-la-callisthénie-onglets-et-records)
 20. [Refaire une séance et minuteur de repos](#20-refaire-une-séance-et-minuteur-de-repos)
-21. [Questions d'entretien](#21-questions-dentretien)
+21. [Finitions et vérifications avant publication](#21-finitions-et-vérifications-avant-publication)
+22. [Questions d'entretien](#22-questions-dentretien)
 
 ---
 
@@ -609,6 +610,7 @@ Elles ont été ajoutées avec `npx expo install`, qui choisit les versions comp
 | `expo-secure-store` | Stockage **chiffré** du jeton JWT sur le téléphone |
 | `expo-status-bar` | Couleur de la barre d'état (installé par le modèle) |
 | `react-dom`, `react-native-web` | Faire tourner l'appli dans un navigateur, pour développer et faire les captures d'écran |
+| `@expo/vector-icons`, `expo-font` | Ajoutés après l'étape 13 : les icônes Material Icons, et le chargement de leur police (voir les parties 19 et 21) |
 
 Pas de bibliothèque HTTP (axios) ni de gestion d'état (Redux) : `fetch` et le contexte React suffisent pour une appli de cette taille.
 
@@ -875,6 +877,7 @@ Ce qu'on pourrait ajouter, et qu'il faut savoir citer en entretien :
 - **Pagination** de `GET /api/workouts` (`Pageable` de Spring Data) quand la liste devient longue.
 - **Intégration continue** : une GitHub Action qui lance `mvnw test` et `npm run typecheck` à chaque push.
 - **Déploiement** : l'API et la base chez un hébergeur, et un vrai fichier d'installation de l'appli avec EAS Build.
+- **Notification de fin de repos** (`expo-notifications`) : prévenir même si l'appli est en arrière-plan (voir la partie 20).
 - **Mode hors ligne** : enregistrer une séance sans réseau et l'envoyer plus tard (au parc de street workout, le réseau ne passe pas toujours).
 
 ### Reste à faire
@@ -928,7 +931,7 @@ Le dossier `(tabs)` est un **groupe** : les parenthèses n'apparaissent pas dans
 
 ### Les icônes : `@expo/vector-icons`
 
-C'est la **seule dépendance ajoutée** : la police d'icônes Material Icons, maintenue par Expo. Toutes les icônes passent par le composant `Icon` : la famille est choisie à un seul endroit. La skill Expo conseille les SF Symbols sur iOS et Material sur Android ; j'ai gardé **une seule famille** (Material) partout, y compris sur le web, pour n'avoir qu'une dépendance à expliquer.
+C'est la **seule fonctionnalité qui a demandé une dépendance** : la police d'icônes Material Icons, maintenue par Expo (avec `expo-font`, qui charge la police : voir la partie 21). Toutes les icônes passent par le composant `Icon` : la famille est choisie à un seul endroit. La skill Expo conseille les SF Symbols sur iOS et Material sur Android ; j'ai gardé **une seule famille** (Material) partout, y compris sur le web, pour n'avoir qu'une dépendance à expliquer.
 
 ### L'accueil : régularité et records
 
@@ -984,7 +987,46 @@ Dans le navigateur, avec le compte de démonstration :
 - le minuteur décompte, « +15 s » ajoute 15 secondes, « Arrêter » revient au choix des durées ; pour tester la fin sans attendre, `Date.now` a été avancé de 10 minutes dans la console : la barre affiche « Repos fini ! » ;
 - le minuteur n'apparaît pas sur l'écran de modification.
 
-## 21. Questions d'entretien
+## 21. Finitions et vérifications avant publication
+
+### Les retouches visuelles
+
+- **Logo** sur l'écran de connexion : l'icône « gymnastique » (`sports-gymnastics`) blanche dans un carré bleu arrondi, avec une ombre colorée. Pas d'image à créer : c'est la même police d'icônes que le reste de l'appli.
+- L'onglet **Séances** utilisait une icône d'haltère (`fitness-center`), qui évoque la musculation : il utilise maintenant la même icône de gymnastique que le logo.
+- **Records récents** : le badge « Nouveau » était sur la même ligne que le nom, et les noms longs étaient coupés (« Pompes en équi... »). Il est passé sous le nom, à côté de la date.
+
+### `expo-doctor`
+
+`npx expo-doctor` vérifie la configuration d'un projet Expo (20 contrôles). Il a trouvé deux problèmes :
+
+1. **Dépendance « pair » manquante : `expo-font`.** `@expo/vector-icons` déclare `expo-font` comme *peer dependency* : il en a besoin, mais c'est au projet de l'installer, en un seul exemplaire pour tout le monde. Dans Expo Go, `expo-font` est déjà présent, ce qui cachait le problème ; dans un vrai fichier d'installation, l'appli aurait pu planter. Installé avec `npx expo install expo-font` (le plugin `expo-font` s'est ajouté tout seul dans `app.json`).
+2. **Versions en retard** : 5 paquets Expo avaient une version corrective plus ancienne que celle attendue par le SDK 58 (par exemple `expo-router` 58.0.34 au lieu de 58.0.35). Alignés avec `npx expo install --fix`, qui installe exactement les versions testées par Expo pour ce SDK.
+
+Après ça : **20 contrôles sur 20 réussis**.
+
+### `npm audit` : 3 alertes « modérées » non corrigées, et pourquoi
+
+`npm audit` compare les paquets installés à une base de failles connues. Les 3 alertes viennent d'une seule bibliothèque, `minimatch` (comparaison de chemins de fichiers avec des motifs comme `src/**/*.ts`), utilisée par `@expo/fingerprint`, un **outil de build** d'Expo.
+
+- La faille : un motif de recherche fabriqué exprès peut faire tourner `minimatch` très longtemps (déni de service). Ici, les seuls motifs sont ceux des outils Expo sur mon propre projet : personne d'extérieur ne peut en envoyer.
+- Ce code ne fait **pas partie de l'appli** installée sur le téléphone : il ne sert qu'au moment de construire l'appli.
+- La « correction » proposée (`npm audit fix --force`) installerait **Expo 52**, six versions en arrière : tout casserait.
+
+Décision : ne rien forcer, et mettre à jour quand Expo publiera une version corrigée de `@expo/fingerprint`. En entretien, l'important est de montrer qu'on **lit** l'alerte (où est le paquet, qui l'utilise, peut-on l'exploiter) au lieu d'appliquer `--force` à l'aveugle.
+
+### Export Android
+
+`npx expo export --platform android` construit le **bundle JavaScript** de l'appli pour Android (fichier `.hbc` de 2,7 Mo, du *bytecode* pour le moteur Hermes). S'il se construit sans erreur, aucun import ne manque et le code est accepté par la chaîne de build Android. Ce n'est pas encore un fichier d'installation (`.apk`) : pour ça, il faudrait EAS Build (voir les pistes d'amélioration).
+
+### Ce qui a été vérifié
+
+- `npx tsc --noEmit` : aucune erreur de type ;
+- les 50 tests de l'API passent ;
+- `expo-doctor` : 20/20 ;
+- export Android : réussi ;
+- l'appli web relancée après la mise à jour des paquets : écrans, icônes et minuteur fonctionnent.
+
+## 22. Questions d'entretien
 
 **Pourquoi faire tourner PostgreSQL dans Docker plutôt que l'installer sur Windows ?**
 Pour trois raisons. D'abord, c'est **reproductible** : la version est écrite dans `docker-compose.yml`, et n'importe qui lance la même base avec une seule commande. Ensuite, c'est **isolé** : rien n'est installé dans Windows, et on peut tout supprimer d'un coup. Enfin, c'est **proche de la production**, où les applications tournent souvent dans des conteneurs.
@@ -1219,3 +1261,9 @@ Parce que c'est une nouvelle séance comme une autre : l'appli lit l'ancienne av
 
 **Quelle est la règle des hooks, et où l'avez-vous rencontrée ?**
 Un hook doit être appelé au premier niveau d'un composant, jamais dans une condition ou une boucle, car React les reconnaît par leur ordre d'appel. Pour charger une séance seulement quand il faut la refaire, j'ai mis `useApiData` dans un petit composant (`RepeatWorkoutForm`) affiché sous condition, au lieu d'appeler le hook dans un `if`.
+
+**Que faites-vous quand `npm audit` signale une faille ?**
+Je lis le rapport : quel paquet, par qui il est utilisé, et si la faille est exploitable dans mon cas. Dans RepTrack, les alertes concernent `minimatch` dans un outil de build d'Expo : il ne part pas dans l'appli et ne traite que mes propres fichiers. La correction automatique aurait ramené Expo six versions en arrière ; j'ai donc préféré attendre une mise à jour d'Expo plutôt que de forcer.
+
+**Qu'est-ce qu'une « peer dependency » ?**
+Une dépendance dont une bibliothèque a besoin, mais qu'elle demande au projet d'installer lui-même, pour qu'il n'y en ait qu'un exemplaire partagé. `@expo/vector-icons` a besoin d'`expo-font` : `expo-doctor` m'a signalé qu'il manquait. Dans Expo Go il était déjà là, mais un vrai build aurait pu planter.

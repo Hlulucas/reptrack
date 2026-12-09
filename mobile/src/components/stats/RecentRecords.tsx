@@ -44,13 +44,16 @@ export function RecentRecords({ records, onSelect, onSeeAll }: RecentRecordsProp
             <Text style={styles.name} numberOfLines={1}>
               {record.exercise.name}
             </Text>
-            <Text style={styles.date}>le {formatShortDate(record.bestSet.date)}</Text>
-          </View>
-          {record.bestSet.date >= newSince ? (
-            <View style={styles.newBadge}>
-              <Text style={styles.newText}>Nouveau</Text>
+            {/* Le badge est sous le nom, à côté de la date : le nom garde toute la largeur. */}
+            <View style={styles.meta}>
+              <Text style={styles.date}>le {formatShortDate(record.bestSet.date)}</Text>
+              {record.bestSet.date >= newSince ? (
+                <View style={styles.newBadge}>
+                  <Text style={styles.newText}>Nouveau</Text>
+                </View>
+              ) : null}
             </View>
-          ) : null}
+          </View>
           <Text style={styles.value}>{formatSet(record.bestSet)}</Text>
         </Pressable>
       ))}
@@ -105,6 +108,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: colors.text,
+  },
+  meta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    marginTop: 2,
   },
   date: {
     fontSize: 13,

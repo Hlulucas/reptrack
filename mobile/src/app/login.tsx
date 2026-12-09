@@ -8,8 +8,9 @@ import { useAuth } from '@/auth/AuthContext';
 import { Button } from '@/components/Button';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { FormLayout } from '@/components/FormLayout';
+import { Icon } from '@/components/Icon';
 import { TextField } from '@/components/TextField';
-import { colors, spacing } from '@/theme';
+import { cardRadius, colors, spacing } from '@/theme';
 
 export default function LoginScreen() {
   const { signIn } = useAuth();
@@ -49,7 +50,13 @@ export default function LoginScreen() {
     <SafeAreaView style={styles.safeArea}>
       <FormLayout>
         <View style={styles.header}>
-          <Text style={styles.title}>RepTrack</Text>
+          {/* Le logo : une icône de gymnastique dans un carré arrondi aux couleurs de l'appli. */}
+          <View style={styles.logo}>
+            <Icon name="sports-gymnastics" color="#FFFFFF" size={40} />
+          </View>
+          <Text style={styles.title} accessibilityRole="header">
+            RepTrack
+          </Text>
           <Text style={styles.subtitle}>Note tes séances de callisthénie et suis ta progression, des tractions au front lever.</Text>
         </View>
 
@@ -102,10 +109,21 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
     gap: spacing.sm,
   },
+  logo: {
+    width: 72,
+    height: 72,
+    marginBottom: spacing.sm,
+    borderRadius: cardRadius + 4,
+    borderCurve: 'continuous',
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 6px 16px rgba(37, 99, 235, 0.35)',
+  },
   title: {
     fontSize: 36,
     fontWeight: '800',
-    color: colors.primary,
+    color: colors.text,
   },
   subtitle: {
     fontSize: 16,

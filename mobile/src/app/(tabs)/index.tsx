@@ -73,7 +73,7 @@ export default function WorkoutsScreen() {
       ListEmptyComponent={
         <View style={styles.empty}>
           <View style={styles.emptyIcon}>
-            <Icon name="fitness-center" color={colors.primary} size={32} />
+            <Icon name="sports-gymnastics" color={colors.primary} size={32} />
           </View>
           <Text style={styles.emptyTitle}>Aucune séance pour l'instant</Text>
           <Text style={styles.emptyText}>Enregistre ta première séance pour commencer à suivre ta progression.</Text>

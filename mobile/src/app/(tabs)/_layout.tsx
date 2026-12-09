@@ -31,7 +31,7 @@ export default function TabsLayout() {
         options={{
           title: 'Séances',
           headerTitle: 'Mes séances',
-          tabBarIcon: ({ focused, size }) => <TabIcon name="fitness-center" focused={focused} size={size} />,
+          tabBarIcon: ({ focused, size }) => <TabIcon name="sports-gymnastics" focused={focused} size={size} />,
         }}
       />
       <Tabs.Screen
